@@ -10,6 +10,8 @@ Open `index.html` in a modern browser to play. The file contains the HTML, CSS, 
 - P passes. U undoes your last turn. N starts a new game.
 - M toggles sound. The ? key opens the rules.
 
+Try it [here](https://etnt.github.io/nine-by-nine-go)
+
 Two passes end the game. Chinese area scoring counts stones and surrounded empty points. White receives 6.5 komi, which means extra points.
 
 The engine enforces captures, suicide prevention, simple ko, and positional superko. Positional superko bans a move that repeats any earlier board position. Dead stones are not marked or removed automatically. Capture them before passing.
