@@ -1,0 +1,315 @@
+//! go9x9 — self-contained 9x9 Go rules engine plus MCTS computer opponent.
+//!
+//! Pure Rust, no dependencies, compiles to native and wasm32-unknown-unknown
+//! (cdylib). JavaScript talks to the Wasm module through the plain C ABI
+//! below; no wasm-bindgen glue is required.
+//!
+//! Colors: 0 empty, 1 black, 2 white. Moves: 0..=80 are points (row-major,
+//! top-left origin), 81 = pass. Komi is 6.5 for white (Chinese area scoring).
+
+mod board;
+mod game;
+mod mcts;
+mod rng;
+mod zobrist;
+
+use std::sync::Mutex;
+
+use board::PASS;
+use game::Game;
+use rng::Rng;
+
+/// Global game state. Wasm execution is single threaded; native callers
+/// (tests) serialize through the mutex as well.
+static GAME: Mutex<Option<Game>> = Mutex::new(None);
+
+/// Run `f` with the current game, lazily creating a fresh one if needed.
+fn with_game<R>(f: impl FnOnce(&mut Game) -> R) -> R {
+    let mut guard = match GAME.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if guard.is_none() {
+        *guard = Some(Game::new());
+    }
+    f(guard.as_mut().unwrap())
+}
+
+/// Reset to a fresh game. `seed` is accepted for API symmetry; the game start
+/// is deterministic regardless (search randomness is seeded per genmove).
+#[no_mangle]
+pub extern "C" fn go_reset(seed: u32) {
+    let _ = seed;
+    let mut guard = match GAME.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = Some(Game::new());
+}
+
+/// Play a move: 0..=80 stone, 81 pass.
+/// Returns 1 on success, 0 if illegal, -1 if the game is already over.
+#[no_mangle]
+pub extern "C" fn go_play(mv: i32) -> i32 {
+    with_game(|g| g.play(mv))
+}
+
+/// Run MCTS for `simulations` iterations using `seed` for its RNG, play the
+/// chosen move and return it (0..=80 stone, 81 pass). Returns -1 if the game
+/// is already over. The search is positional-superko-aware at the root (it
+/// receives the full game history), so the selected move is legal under the
+/// Game rules; a safe fallback picks a legal stone move rather than passing
+/// silently if the selected move is ever refused. Fully deterministic for
+/// identical (state, sims, seed).
+#[no_mangle]
+pub extern "C" fn go_genmove(simulations: u32, seed: u32) -> i32 {
+    with_game(|g| {
+        if g.over {
+            return -1;
+        }
+        let sims = simulations.max(1);
+        let mv = mcts::search(&g.board, &g.history, sims, &mut Rng::new(seed));
+        if mv == PASS || g.play(mv) == 1 {
+            if mv == PASS {
+                g.play(PASS);
+            }
+            return mv;
+        }
+        // Fallback (should not trigger now that the search is superko-aware):
+        // never fail silently into a pass while a legal stone move exists.
+        for cand in 0..81 {
+            if g.is_legal(cand) {
+                g.play(cand);
+                return cand;
+            }
+        }
+        g.play(PASS);
+        PASS
+    })
+}
+
+/// Pointer to exactly 81 bytes (0/1/2) in linear memory: the current board.
+/// The storage lives in a static, so the pointer stays valid for the
+/// lifetime of the module and can be read from JS after any call.
+#[no_mangle]
+pub extern "C" fn go_board_ptr() -> *const u8 {
+    with_game(|g| g.board.point.as_ptr())
+}
+
+/// 1 black to move, 2 white.
+#[no_mangle]
+pub extern "C" fn go_turn() -> i32 {
+    with_game(|g| g.board.to_move as i32)
+}
+
+/// Last move played (0..=80 stone, 81 pass), or -1 if none yet.
+#[no_mangle]
+pub extern "C" fn go_last_move() -> i32 {
+    with_game(|g| g.board.last_move)
+}
+
+/// Number of moves played so far (stones + passes).
+#[no_mangle]
+pub extern "C" fn go_move_number() -> i32 {
+    with_game(|g| g.board.move_number as i32)
+}
+
+/// Stones captured BY `player` (1 black, 2 white); 0 for other values.
+#[no_mangle]
+pub extern "C" fn go_captures(player: i32) -> i32 {
+    with_game(|g| {
+        if (1..=2).contains(&player) {
+            g.board.captures[player as usize] as i32
+        } else {
+            0
+        }
+    })
+}
+
+/// Consecutive passes so far (two in a row end the game).
+#[no_mangle]
+pub extern "C" fn go_passes() -> i32 {
+    with_game(|g| g.board.passes as i32)
+}
+
+/// 1 if the game has ended (two consecutive passes), else 0.
+#[no_mangle]
+pub extern "C" fn go_game_over() -> i32 {
+    with_game(|g| g.over as i32)
+}
+
+/// 0 unfinished, 1 black wins, 2 white wins, 3 tie.
+#[no_mangle]
+pub extern "C" fn go_winner() -> i32 {
+    with_game(|g| g.winner)
+}
+
+/// Final black-minus-white margin times 2, komi included (always odd with
+/// 6.5 komi). 0 while the game is unfinished.
+#[no_mangle]
+pub extern "C" fn go_margin_x2() -> i32 {
+    with_game(|g| g.margin_x2)
+}
+
+/// 1 if `mv` (0..=80 stone or 81 pass) is legal right now, else 0.
+#[no_mangle]
+pub extern "C" fn go_is_legal(mv: i32) -> i32 {
+    with_game(|g| g.is_legal(mv) as i32)
+}
+
+/// Engine version (semver major*100 + minor*10 + patch).
+#[no_mangle]
+pub extern "C" fn go_version() -> i32 {
+    100
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // All C-ABI tests live in this single #[test] because they share the
+    // global game and cargo runs tests in parallel threads.
+
+    #[test]
+    fn c_abi_full_contract() {
+        // --- reset & version ---
+        go_reset(0);
+        assert_eq!(go_version(), 100);
+        assert_eq!(go_turn(), 1);
+        assert_eq!(go_last_move(), -1);
+        assert_eq!(go_move_number(), 0);
+        assert_eq!(go_passes(), 0);
+        assert_eq!(go_game_over(), 0);
+        assert_eq!(go_winner(), 0);
+        assert_eq!(go_margin_x2(), 0);
+
+        // --- board pointer: 81 readable bytes, all empty ---
+        let ptr = go_board_ptr();
+        let board = unsafe { std::slice::from_raw_parts(ptr, 81) };
+        assert_eq!(board.len(), 81);
+        assert!(board.iter().all(|&b| b == 0));
+
+        // --- legality on the empty board ---
+        for mv in 0..81 {
+            assert_eq!(go_is_legal(mv), 1, "mv {mv}");
+        }
+        assert_eq!(go_is_legal(81), 1); // pass
+        assert_eq!(go_is_legal(-1), 0);
+        assert_eq!(go_is_legal(82), 0);
+
+        // --- captures via the ABI ---
+        // B39 W40 B41 Wpass B31 Wpass B49 captures white 40.
+        for &m in &[39, 40, 41, 81, 31, 81, 49] {
+            assert_eq!(go_play(m), 1, "playing {m}");
+        }
+        let board = unsafe { std::slice::from_raw_parts(go_board_ptr(), 81) };
+        assert_eq!(board[40], 0); // captured
+        assert_eq!(go_captures(1), 1); // black captured one stone
+        assert_eq!(go_captures(2), 0);
+        assert_eq!(go_captures(0), 0);
+        assert_eq!(go_captures(3), 0);
+        assert_eq!(go_move_number(), 7);
+
+        // --- suicide refused ---
+        go_reset(0);
+        for &m in &[0, 39, 1, 41, 2, 31, 3, 49] {
+            assert_eq!(go_play(m), 1);
+        }
+        assert_eq!(go_play(40), 0); // black suicide at 40
+        assert_eq!(go_is_legal(40), 0);
+
+        // --- ko refused, tenuki lifts the ban ---
+        go_reset(0);
+        for &m in &[30, 31, 38, 41, 48, 49, 40] {
+            assert_eq!(go_play(m), 1);
+        }
+        assert_eq!(go_play(39), 1); // white captures ko at 40
+        assert_eq!(go_captures(2), 1);
+        assert_eq!(go_play(40), 0); // immediate recapture illegal
+        assert_eq!(go_is_legal(40), 0);
+        assert_eq!(go_play(0), 1); // black tenuki
+        assert_eq!(go_play(1), 1); // white answers
+        assert_eq!(go_play(40), 1); // recapture now legal, new position
+        assert_eq!(go_captures(1), 1);
+
+        // --- pass, two-pass end, scoring, winner, margin ---
+        go_reset(0);
+        for &m in &[0, 81, 10, 81, 40, 81, 81] {
+            assert_eq!(go_play(m), 1);
+        }
+        assert_eq!(go_game_over(), 1);
+        assert_eq!(go_passes(), 2);
+        assert_eq!(go_winner(), 1);
+        assert_eq!(go_margin_x2(), 149); // 2 * (81 - 6.5)
+        assert_eq!(go_play(5), -1); // game over: illegal and pass refused
+        assert_eq!(go_play(81), -1);
+        assert_eq!(go_is_legal(5), 0);
+        assert_eq!(go_is_legal(81), 0);
+
+        // White wins on the empty board by komi when black passes everything.
+        go_reset(0);
+        for &m in &[81, 40, 81, 41, 81, 81] {
+            assert_eq!(go_play(m), 1);
+        }
+        assert_eq!(go_winner(), 2);
+        assert_eq!(go_margin_x2(), -175); // 2 * (0 - 81 - 6.5)
+
+        // --- genmove: legal, deterministic, plays a full game ---
+        go_reset(0);
+        let a = go_genmove(96, 12345);
+        assert!((0..=81).contains(&a));
+        go_reset(0);
+        let b = go_genmove(96, 12345);
+        assert_eq!(a, b, "same seed must reproduce the same move");
+        go_reset(0);
+        let c = go_genmove(96, 999);
+        assert!((0..=81).contains(&c));
+
+        // Self-play black vs white until the game ends.
+        go_reset(0);
+        let mut moves = 0;
+        while go_game_over() == 0 && moves < 400 {
+            let mv = go_genmove(48, 700 + moves);
+            assert!((0..=81).contains(&mv), "genmove returned {mv}");
+            assert_eq!(go_last_move(), mv, "genmove must play what it returns");
+            if mv != 81 {
+                let board = unsafe { std::slice::from_raw_parts(go_board_ptr(), 81) };
+                assert_eq!(
+                    i32::from(board[mv as usize]),
+                    go_turn() ^ 3,
+                    "stone placed by mover"
+                );
+            }
+            moves += 1;
+        }
+        assert_eq!(go_game_over(), 1, "self-play must terminate");
+        assert!(go_winner() == 1 || go_winner() == 2 || go_winner() == 3);
+        let margin = go_margin_x2();
+        assert_ne!(margin, 0);
+        assert_ne!(margin % 2, 0, "komi 6.5 makes margin_x2 odd");
+
+        // Board bytes stay valid and in range after all of the above.
+        let board = unsafe { std::slice::from_raw_parts(go_board_ptr(), 81) };
+        assert!(board.iter().all(|&b| b <= 2));
+
+        // genmove on a finished game reports game over.
+        assert_eq!(go_genmove(16, 1), -1);
+
+        // A single genmove from a fresh game leaves consistent state.
+        go_reset(0);
+        let mv = go_genmove(32, 2026);
+        assert_eq!(go_move_number(), 1);
+        assert_eq!(go_last_move(), mv);
+        assert_eq!(go_turn(), 2); // white to move after black's genmove
+
+        // The board pointer is stable across resets and moves: the storage
+        // lives in a static and is rewritten in place.
+        let p1 = go_board_ptr();
+        go_reset(0);
+        assert_eq!(go_board_ptr(), p1, "pointer must survive reset");
+        go_play(40);
+        assert_eq!(go_board_ptr(), p1, "pointer must survive a move");
+        go_play(81);
+        assert_eq!(go_board_ptr(), p1, "pointer must survive a pass");
+    }
+}
