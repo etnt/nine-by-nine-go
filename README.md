@@ -39,6 +39,17 @@ node tests/wasm_smoke.mjs
 
 The Rust suite covers captures, suicide, ko, superko, scoring, and deterministic search. It also covers PUCT, RAVE, and complete AI self-play. The Node smoke test reads the Wasm from the final HTML. It checks the C ABI and plays a complete AI-vs-AI game.
 
+## Publish to GitHub Pages
+
+The workflow in `.github/workflows/pages.yml` builds and tests the game. It deploys the site after each push to `main`.
+
+1. Open the repository Settings on GitHub.
+2. Select Pages.
+3. Set Source to GitHub Actions under Build and deployment.
+4. Push to `main` or start the workflow manually from Actions.
+
+The workflow publishes the generated `index.html`. The site URL appears in the workflow summary and the Pages settings.
+
 ## Implementation
 
 The rules use dependency-free Rust. Flood fill calculates liberties and captures. Deterministic Zobrist hashes track earlier board positions.
@@ -58,3 +69,4 @@ The interface includes responsive wood and stone rendering. It also includes key
 - `engine/src/` contains the Rust rules and MCTS engine.
 - `build.py` builds the single-file game.
 - `tests/wasm_smoke.mjs` tests the final artifact.
+- `.github/workflows/pages.yml` builds, tests, and publishes the site.
