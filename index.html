@@ -739,6 +739,18 @@
     color: var(--dim);
   }
 
+  .foot a {
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 1px solid var(--line);
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .foot a:hover {
+    color: var(--amber-soft);
+    border-bottom-color: var(--amber-soft);
+  }
+
   /* ---------- dialog ---------- */
 
   dialog.help-dialog {
@@ -1001,6 +1013,7 @@
     <footer class="foot">
       <p>Nine by Nine · Chinese area scoring · plays entirely offline</p>
       <p><span id="versionTag">Engine local</span> · <span id="modeTag">Wasm</span></p>
+      <p><a href="https://github.com/etnt/nine-by-nine-go" target="_blank" rel="noopener noreferrer">Source code on GitHub</a></p>
     </footer>
   </div>
 
