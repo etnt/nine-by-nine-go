@@ -128,6 +128,29 @@ assert.equal(Practice.reviewFinishedMove(
   { threshold: 1000, minVisits: 20 }
 ), null);
 
+const territoryReport = {
+  samples: 200,
+  black: Array(81).fill(0),
+  white: Array(81).fill(0)
+};
+territoryReport.black[0] = 50;
+territoryReport.white[0] = 50;
+territoryReport.black[1] = 100;
+territoryReport.white[1] = 25;
+territoryReport.white[2] = 200;
+assert.deepEqual(Practice.territoryPoint(territoryReport, 0), {
+  black: 25, white: 25, neutral: 50, owner: 0, strength: 0.25
+});
+assert.deepEqual(Practice.territoryPoint(territoryReport, 1), {
+  black: 50, white: 13, neutral: 37, owner: 1, strength: 0.5
+});
+assert.equal(Practice.territoryPoint(territoryReport, 2).owner, 2);
+assert.equal(Practice.territoryPoint(territoryReport, 81), null);
+assert.equal(Practice.territoryPoint({ ...territoryReport, samples: 0 }, 0), null);
+assert.deepEqual(Practice.territorySummary(territoryReport), {
+  black: 1, white: 2, neutral: 97, samples: 200
+});
+
 assert.equal(Practice.turnAt(0, 1), 1);
 assert.equal(Practice.turnAt(1, 1), 2);
 assert.equal(Practice.turnAt(0, 2), 2);

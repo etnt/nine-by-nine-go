@@ -1,6 +1,6 @@
 [package]
 name = "go9x9"
-version = "1.2.0"
+version = "1.3.0"
 edition = "2021"
 description = "Self-contained 9x9 Go rules engine + MCTS AI for native and wasm32-unknown-unknown"
 

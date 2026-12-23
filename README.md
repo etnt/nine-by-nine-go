@@ -16,6 +16,8 @@ Hints show engine estimates and visit counts. They do not change the game. Worke
 
 The optional move-review coach analyzes before your turn and runs a follow-up search after your move in normal games. It requires worker mode and pauses during scenarios. A review appears after a drop of at least 10 percentage points. Finished games use the exact final result. You can read the estimates, dismiss the review, or undo and show the engine choice. The Practice panel keeps the latest outcome visible, including when no review meets the threshold. The threshold comes from a small calibration sample and needs more player data.
 
+The Territory button runs 200 seeded simulated games from the current position. It shades each point by estimated Black or White ownership. Shared regions stay neutral. The heatmap is an estimate, not dead-stone detection or a final score. The engine does not change. You can hide or cancel the estimate. The estimate summary appears in the game status area.
+
 The Practice panel also loads four capture and life-and-death scenarios. Two puzzles use the center. Two puzzles use a three-stone corner group. Load starts a preset. Retry restores its setup. Exit returns to a normal game. Scenario goals and results appear in the panel.
 
 Try it [here](https://etnt.github.io/nine-by-nine-go)
@@ -73,7 +75,7 @@ Capture, atari, self-atari, locality, and 3x3 pattern heuristics guide the searc
 
 The browser uses a plain C ABI, which is the exported function interface. This approach needs no Wasm-bindgen glue. The UI reads the 81-cell board from exported linear memory. A Blob Web Worker keeps search off the UI thread.
 
-The interface includes responsive wood and stone rendering. It also includes keyboard controls, reduced-motion support, and synthesized Web Audio effects.
+The interface includes responsive wood and stone rendering. It also includes keyboard controls, reduced-motion support, synthesized Web Audio effects, and an optional territory heatmap.
 
 ## Files
 

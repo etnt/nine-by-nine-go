@@ -48,12 +48,44 @@ struct Analysis {
 /// The latest practice report. Game-state calls invalidate this report.
 static ANALYSIS: Mutex<Option<Analysis>> = Mutex::new(None);
 
+/// The latest territory estimate. Game-state calls invalidate this report.
+static TERRITORY: Mutex<Option<mcts::TerritoryReport>> = Mutex::new(None);
+
 fn clear_analysis() {
     let mut guard = match ANALYSIS.lock() {
         Ok(g) => g,
         Err(poisoned) => poisoned.into_inner(),
     };
     *guard = None;
+}
+
+fn clear_territory() {
+    let mut guard = match TERRITORY.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = None;
+}
+
+fn clear_reports() {
+    clear_analysis();
+    clear_territory();
+}
+
+fn set_territory(report: mcts::TerritoryReport) {
+    let mut guard = match TERRITORY.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = Some(report);
+}
+
+fn with_territory<R>(f: impl FnOnce(&Option<mcts::TerritoryReport>) -> R) -> R {
+    let guard = match TERRITORY.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    f(&guard)
 }
 
 fn set_analysis(analysis: Analysis) {
@@ -123,7 +155,7 @@ fn current_position_hash() -> u64 {
 /// is deterministic regardless (search randomness is seeded per genmove).
 #[no_mangle]
 pub extern "C" fn go_reset(seed: u32) {
-    clear_analysis();
+    clear_reports();
     let _ = seed;
     let mut guard = match GAME.lock() {
         Ok(g) => g,
@@ -136,7 +168,7 @@ pub extern "C" fn go_reset(seed: u32) {
 /// Returns 1 on success, 0 if illegal, -1 if the game is already over.
 #[no_mangle]
 pub extern "C" fn go_play(mv: i32) -> i32 {
-    clear_analysis();
+    clear_reports();
     with_game(|g| g.play(mv))
 }
 
@@ -149,7 +181,7 @@ pub extern "C" fn go_play(mv: i32) -> i32 {
 /// identical (state, sims, seed).
 #[no_mangle]
 pub extern "C" fn go_genmove(simulations: u32, seed: u32) -> i32 {
-    clear_analysis();
+    clear_reports();
     with_game(|g| {
         if g.over {
             return -1;
@@ -272,7 +304,7 @@ pub extern "C" fn go_position_hash_hi() -> u32 {
 /// game is over. The report remains available until the next game-state call.
 #[no_mangle]
 pub extern "C" fn go_analyze(simulations: u32, seed: u32) -> i32 {
-    clear_analysis();
+    clear_reports();
     let report = with_game(|g| {
         if g.over {
             None
@@ -387,10 +419,97 @@ pub extern "C" fn go_analysis_child_win_rate_x10000(index: i32) -> i32 {
     })
 }
 
+/// Estimate point ownership with seeded playouts. Returns 1 with a report,
+/// or 0 when the game is over. Does not change the current game.
+#[no_mangle]
+pub extern "C" fn go_territory(simulations: u32, seed: u32) -> i32 {
+    clear_reports();
+    let report = with_game(|g| {
+        if g.over {
+            None
+        } else {
+            Some(mcts::territory(&g.board, simulations, &mut Rng::new(seed)))
+        }
+    });
+    if let Some(report) = report {
+        set_territory(report);
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn go_territory_position_hash_lo() -> u32 {
+    with_territory(|report| {
+        report
+            .as_ref()
+            .map_or(0, |value| value.position_hash as u32)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn go_territory_position_hash_hi() -> u32 {
+    with_territory(|report| {
+        report
+            .as_ref()
+            .map_or(0, |value| (value.position_hash >> 32) as u32)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn go_territory_move_number() -> i32 {
+    with_territory(|report| report.as_ref().map_or(-1, |value| value.move_number as i32))
+}
+
+#[no_mangle]
+pub extern "C" fn go_territory_turn() -> i32 {
+    with_territory(|report| report.as_ref().map_or(-1, |value| value.player as i32))
+}
+
+#[no_mangle]
+pub extern "C" fn go_territory_samples() -> u32 {
+    with_territory(|report| report.as_ref().map_or(0, |value| value.simulations))
+}
+
+#[no_mangle]
+pub extern "C" fn go_territory_black(index: i32) -> u32 {
+    with_territory(|report| {
+        report
+            .as_ref()
+            .and_then(|value| {
+                if index < 0 {
+                    None
+                } else {
+                    value.black.get(index as usize)
+                }
+            })
+            .copied()
+            .unwrap_or(0)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn go_territory_white(index: i32) -> u32 {
+    with_territory(|report| {
+        report
+            .as_ref()
+            .and_then(|value| {
+                if index < 0 {
+                    None
+                } else {
+                    value.white.get(index as usize)
+                }
+            })
+            .copied()
+            .unwrap_or(0)
+    })
+}
+
 /// Engine version (semver major*100 + minor*10 + patch).
 #[no_mangle]
 pub extern "C" fn go_version() -> i32 {
-    120
+    130
 }
 
 #[cfg(test)]
@@ -404,7 +523,7 @@ mod tests {
     fn c_abi_full_contract() {
         // --- reset & version ---
         go_reset(0);
-        assert_eq!(go_version(), 120);
+        assert_eq!(go_version(), 130);
         assert_eq!(go_turn(), 1);
         assert_eq!(go_last_move(), -1);
         assert_eq!(go_move_number(), 0);
@@ -627,6 +746,42 @@ mod tests {
         assert_eq!(go_play(81), 1);
         assert_eq!(go_analyze(64, 12345), 0);
         assert_eq!(go_analysis_move_number(), -1);
+
+        // --- territory estimates are deterministic and non-mutating ---
+        go_reset(11);
+        let territory_hash_lo = go_position_hash_lo();
+        let territory_hash_hi = go_position_hash_hi();
+        assert_eq!(go_territory_move_number(), -1);
+        assert_eq!(go_territory(16, 99), 1);
+        assert_eq!(go_territory_move_number(), 0);
+        assert_eq!(go_territory_turn(), 1);
+        assert_eq!(go_territory_samples(), 16);
+        assert_eq!(go_territory_position_hash_lo(), territory_hash_lo);
+        assert_eq!(go_territory_position_hash_hi(), territory_hash_hi);
+        assert_eq!(go_move_number(), 0);
+        assert_eq!(go_turn(), 1);
+        let mut first_counts = Vec::new();
+        for point in 0..81 {
+            let black = go_territory_black(point);
+            let white = go_territory_white(point);
+            assert!(black + white <= 16);
+            first_counts.push((black, white));
+        }
+        go_reset(11);
+        assert_eq!(go_territory_move_number(), -1);
+        assert_eq!(go_territory(16, 99), 1);
+        for point in 0..81 {
+            assert_eq!(
+                first_counts[point as usize],
+                (go_territory_black(point), go_territory_white(point))
+            );
+        }
+        assert_eq!(go_play(0), 1);
+        assert_eq!(go_territory_move_number(), -1);
+        go_reset(11);
+        assert_eq!(go_play(81), 1);
+        assert_eq!(go_play(81), 1);
+        assert_eq!(go_territory(16, 99), 0);
 
         // The board pointer is stable across resets and moves: the storage
         // lives in a static and is rewritten in place.

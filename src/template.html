@@ -375,6 +375,22 @@
     box-shadow: 0 3px 8px -3px rgba(30, 18, 6, 0.4);
   }
 
+  .point .territory-shade {
+    inset: 10%;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .point .territory-shade.owner-1 {
+    border: 1px solid rgba(243, 207, 148, 0.55);
+    background: rgba(5, 8, 12, 0.88);
+  }
+  .point .territory-shade.owner-2 {
+    border: 1px solid rgba(44, 36, 28, 0.65);
+    background: rgba(244, 235, 220, 0.82);
+  }
+  .point .territory-shade.owner-0 { background: rgba(141, 125, 102, 0.42); }
+
   .point .marker { opacity: 0; inset: 38%; }
   .point.last .marker { opacity: 1; }
   .point.last.black .marker {
@@ -767,6 +783,15 @@
     text-transform: uppercase;
     color: var(--dim);
   }
+  .territory-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .territory-panel[hidden], #territoryCancelBtn[hidden], #territoryLegend[hidden] { display: none; }
+  .territory-status { color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .territory-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 11px; }
+  .territory-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .territory-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line-strong); }
+  .territory-swatch.black { background: #07090b; }
+  .territory-swatch.white { background: #f4ebdc; }
+  .territory-swatch.neutral { background: #8d7d66; }
   .coach-toggle { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--text); font-size: 13px; cursor: pointer; }
   .coach-toggle input { width: 16px; height: 16px; accent-color: var(--amber); }
   .coach-note { min-height: 34px; margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
@@ -1079,12 +1104,22 @@
           <div class="practice-actions">
             <button type="button" class="btn" id="hintBtn" aria-keyshortcuts="H" aria-pressed="false" aria-controls="hintPanel" disabled>Hint</button>
             <button type="button" class="btn ghost" id="tacticalBtn" aria-keyshortcuts="T" aria-pressed="false" disabled>Tactical Vision</button>
+            <button type="button" class="btn ghost" id="territoryBtn" aria-pressed="false" disabled>Territory</button>
             <button type="button" class="btn ghost" id="hintCancelBtn" hidden>Cancel</button>
+            <button type="button" class="btn ghost" id="territoryCancelBtn" hidden>Cancel</button>
           </div>
           <p class="tactical-status" id="tacticalStatus" hidden>Numbers show the liberties of each outlined group.</p>
           <div class="hint-panel" id="hintPanel" hidden>
             <p class="hint-status" id="hintStatus"></p>
             <ol class="hint-list" id="hintList" hidden></ol>
+          </div>
+          <div class="territory-panel" id="territoryPanel" hidden>
+            <p class="territory-status" id="territoryStatus"></p>
+            <div class="territory-legend" id="territoryLegend" hidden>
+              <span><i class="territory-swatch black" aria-hidden="true"></i>Black</span>
+              <span><i class="territory-swatch white" aria-hidden="true"></i>White</span>
+              <span><i class="territory-swatch neutral" aria-hidden="true"></i>Neutral</span>
+            </div>
           </div>
           <label class="coach-toggle">
             <input type="checkbox" id="coachToggle">
@@ -1186,6 +1221,7 @@ __PRACTICE_JS__
   var HINT_SIMULATIONS = 1800;
   var COACH_SIMULATIONS = 1800;
   var COACH_THRESHOLD = 1000;
+  var TERRITORY_SIMULATIONS = 200;
   var PRACTICE_SCENARIOS = __SCENARIOS_JSON__;
 
   // The build step replaces this single token with a base64 Wasm payload.
@@ -1340,6 +1376,24 @@ __PRACTICE_JS__
       };
     }
 
+    function territoryReport() {
+      if (wasm.go_territory_move_number() < 0) return null;
+      var black = [];
+      var white = [];
+      for (var point = 0; point < 81; point++) {
+        black.push(wasm.go_territory_black(point) >>> 0);
+        white.push(wasm.go_territory_white(point) >>> 0);
+      }
+      return {
+        positionHash: hashString(wasm.go_territory_position_hash_lo(), wasm.go_territory_position_hash_hi()),
+        moveNumber: wasm.go_territory_move_number() | 0,
+        turn: wasm.go_territory_turn() | 0,
+        samples: wasm.go_territory_samples() >>> 0,
+        black: black,
+        white: white
+      };
+    }
+
     return {
       reset: function (seed) { wasm.go_reset(seed >>> 0); },
       play: function (mv) { return wasm.go_play(mv | 0) | 0; },
@@ -1347,6 +1401,10 @@ __PRACTICE_JS__
       analyze: function (sims, seed) {
         var status = wasm.go_analyze(sims >>> 0, seed >>> 0) | 0;
         return { status: status, report: status === 1 ? analysisReport() : null };
+      },
+      territory: function (sims, seed) {
+        var status = wasm.go_territory(sims >>> 0, seed >>> 0) | 0;
+        return { status: status, report: status === 1 ? territoryReport() : null };
       },
       state: function () { return snapshot(); },
       version: function () { return wasm.go_version() | 0; }
@@ -1409,6 +1467,9 @@ __PRACTICE_JS__
             break;
           case 'analyze':
             result = ops.analyze(args[0] >>> 0, args[1] >>> 0);
+            break;
+          case 'territory':
+            result = ops.territory(args[0] >>> 0, args[1] >>> 0);
             break;
           case 'state':
             result = ops.state();
@@ -1640,7 +1701,7 @@ __PRACTICE_JS__
     var ops = this.ops;
     if (!ops) throw abortError('Engine is not running');
     args = args || [];
-    if (method === 'genmove' || method === 'analyze') await sleep(40); // let the UI paint
+    if (method === 'genmove' || method === 'analyze' || method === 'territory') await sleep(40); // let the UI paint
 
     switch (method) {
       case 'reset':
@@ -1652,6 +1713,8 @@ __PRACTICE_JS__
         return { move: ops.genmove(args[0] >>> 0, args[1] >>> 0), snapshot: ops.state() };
       case 'analyze':
         return ops.analyze(args[0] >>> 0, args[1] >>> 0);
+      case 'territory':
+        return ops.territory(args[0] >>> 0, args[1] >>> 0);
       case 'state':
         return ops.state();
       default:
@@ -1862,12 +1925,16 @@ __PRACTICE_JS__
       coachEnabled: false,
       coachStatus: '',
       coachReview: null,
+      territoryReport: null,
+      territoryVisible: false,
+      territoryError: '',
+      territorySimulations: 0,
       tacticalVision: false
     }
   };
 
   var engine = new Engine();
-  var refs = { points: [], ghosts: [], hints: [], libertyMarkers: [] };
+  var refs = { points: [], ghosts: [], hints: [], libertyMarkers: [], territoryShades: [] };
   var announceTimer = null;
   var announceText = '';
 
@@ -1927,6 +1994,11 @@ __PRACTICE_JS__
     refs.coachDetailsBtn = $('coachDetailsBtn');
     refs.coachUndoBtn = $('coachUndoBtn');
     refs.coachDismissBtn = $('coachDismissBtn');
+    refs.territoryBtn = $('territoryBtn');
+    refs.territoryCancelBtn = $('territoryCancelBtn');
+    refs.territoryPanel = $('territoryPanel');
+    refs.territoryStatus = $('territoryStatus');
+    refs.territoryLegend = $('territoryLegend');
     refs.announce = $('announce');
   }
 
@@ -2003,6 +2075,7 @@ __PRACTICE_JS__
     refs.ghosts = [];
     refs.hints = [];
     refs.libertyMarkers = [];
+    refs.territoryShades = [];
 
     for (var i = 0; i < N; i++) {
       var row = Math.floor(i / SIZE);
@@ -2015,6 +2088,9 @@ __PRACTICE_JS__
       btn.style.top = pctFor(row) + '%';
       btn.tabIndex = i === state.cursor ? 0 : -1;
 
+      var territoryShade = document.createElement('span');
+      territoryShade.className = 'territory-shade';
+      territoryShade.setAttribute('aria-hidden', 'true');
       var stone = document.createElement('span');
       stone.className = 'stone';
       var ghost = document.createElement('span');
@@ -2028,6 +2104,7 @@ __PRACTICE_JS__
       liberty.className = 'liberty-marker';
       liberty.setAttribute('aria-hidden', 'true');
 
+      btn.appendChild(territoryShade);
       btn.appendChild(stone);
       btn.appendChild(ghost);
       btn.appendChild(marker);
@@ -2038,6 +2115,7 @@ __PRACTICE_JS__
       refs.ghosts.push(ghost);
       refs.hints.push(hint);
       refs.libertyMarkers.push(liberty);
+      refs.territoryShades.push(territoryShade);
       frag.appendChild(btn);
     }
     refs.board.appendChild(frag);
@@ -2101,6 +2179,7 @@ __PRACTICE_JS__
     var human = state.humanColor;
     var last = s ? s.lastMove | 0 : -1;
     var hints = currentHintCandidates();
+    var territory = currentTerritoryReport();
 
     /* stones, last-move marker, labels */
     for (var i = 0; i < N; i++) {
@@ -2132,6 +2211,14 @@ __PRACTICE_JS__
         }
       }
       if (liberty) label += ', ' + Practice.libertyLabel(liberty);
+      if (territory) {
+        var territoryPoint = Practice.territoryPoint(territory, i);
+        if (territoryPoint) {
+          label += ', territory estimate Black ' + territoryPoint.black +
+            ' percent, White ' + territoryPoint.white + ' percent, neutral ' +
+            territoryPoint.neutral + ' percent';
+        }
+      }
       if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
     }
 
@@ -2163,7 +2250,10 @@ __PRACTICE_JS__
     } else if (state.practice.hintPending) {
       var coachSearch = state.practice.analysisPurpose === 'coach' ||
         state.practice.analysisPurpose === 'coachPost';
-      line = state.searchStuck ? (coachSearch ? 'Coach search timed out' : 'Hint search timed out') :
+      line = state.searchStuck ?
+        (state.practice.analysisPurpose === 'territory' ? 'Territory search timed out' :
+          coachSearch ? 'Coach search timed out' : 'Hint search timed out') :
+        state.practice.analysisPurpose === 'territory' ? 'Estimating territory' :
         state.practice.analysisPurpose === 'coachPost' ? 'Coach is evaluating your move' :
         (coachSearch ? 'Coach is analyzing' : 'Analyzing candidate moves');
       thinking = !state.searchStuck;
@@ -2203,6 +2293,7 @@ __PRACTICE_JS__
     renderTactical();
     renderScenario();
     renderCoach();
+    renderTerritory(humanTurn);
     refs.newBtn.disabled = !state.engineReady;
     refs.passBtn.disabled = !(state.engineReady && humanTurn && !state.thinking &&
       !state.busy && !state.practice.hintPending);
@@ -2385,6 +2476,10 @@ __PRACTICE_JS__
     state.practice.hintSimulations = 0;
     state.practice.hintFocusMove = null;
     state.practice.analysisPurpose = 'hint';
+    state.practice.territoryReport = null;
+    state.practice.territoryVisible = false;
+    state.practice.territoryError = '';
+    state.practice.territorySimulations = 0;
     if (!preserveCoachReview) state.practice.coachReview = null;
   }
 
@@ -2425,7 +2520,8 @@ __PRACTICE_JS__
       refs.hintList.appendChild(item);
     }
 
-    var showPanel = practice.hintPending || practice.hintVisible || !!practice.hintError;
+    var showPanel = practice.analysisPurpose !== 'territory' &&
+      (practice.hintPending || practice.hintVisible || !!practice.hintError);
     refs.hintPanel.hidden = !showPanel;
     refs.hintList.hidden = hints.length === 0;
 
@@ -2456,7 +2552,7 @@ __PRACTICE_JS__
     refs.hintBtn.textContent = practice.hintVisible ? 'Hide hint' : 'Hint';
     refs.hintBtn.setAttribute('aria-pressed', practice.hintVisible ? 'true' : 'false');
     refs.hintBtn.title = (practice.hintVisible ? 'Hide candidate moves' : 'Show candidate moves') + ' (H)';
-    refs.hintCancelBtn.hidden = !practice.hintPending;
+    refs.hintCancelBtn.hidden = !practice.hintPending || practice.analysisPurpose === 'territory';
     refs.hintCancelBtn.disabled = engine.mode !== 'worker';
   }
 
@@ -2473,6 +2569,156 @@ __PRACTICE_JS__
       Practice.formatWinRate(best.winRate) + ' engine estimate.';
     setStatusSub(text);
     announce(text);
+  }
+
+  function currentTerritoryReport() {
+    var practice = state.practice;
+    var snap = state.snap;
+    if (!practice.territoryVisible || !practice.territoryReport || !snap || snap.over) return null;
+    if (!Practice.reportMatchesSnapshot(practice.territoryReport, snap)) return null;
+    return practice.territoryReport;
+  }
+
+  function territorySimulationCount() {
+    return Math.min(TERRITORY_SIMULATIONS, MAIN_FALLBACK_SIMS);
+  }
+
+  function renderTerritory(humanTurn) {
+    var practice = state.practice;
+    if (practice.territoryVisible && !currentTerritoryReport()) {
+      practice.territoryVisible = false;
+      practice.territoryReport = null;
+    }
+    var report = currentTerritoryReport();
+    for (var point = 0; point < refs.territoryShades.length; point++) {
+      var shade = refs.territoryShades[point];
+      shade.className = 'territory-shade';
+      shade.style.opacity = '';
+      if (report) {
+        var estimate = Practice.territoryPoint(report, point);
+        shade.className = 'territory-shade owner-' + estimate.owner;
+        shade.style.opacity = String(0.08 + 0.52 * estimate.strength);
+      }
+    }
+
+    var pending = practice.hintPending && practice.analysisPurpose === 'territory';
+    var showPanel = pending || practice.territoryVisible || !!practice.territoryError;
+    refs.territoryPanel.hidden = !showPanel;
+    refs.territoryLegend.hidden = !report;
+    refs.territoryCancelBtn.hidden = !pending;
+    refs.territoryCancelBtn.disabled = engine.mode !== 'worker';
+
+    var status = '';
+    if (pending) {
+      status = state.searchStuck && practice.territoryError ? practice.territoryError :
+        'Estimating territory from ' + practice.territorySimulations + ' playouts…';
+    } else if (practice.territoryError) {
+      status = practice.territoryError;
+    }
+    refs.territoryStatus.textContent = status;
+
+    var canRequest = !!(state.engineReady && humanTurn && !state.thinking &&
+      !state.busy && !practice.hintPending);
+    refs.territoryBtn.disabled = !canRequest;
+    refs.territoryBtn.textContent = practice.territoryVisible ? 'Hide territory' : 'Territory';
+    refs.territoryBtn.setAttribute('aria-pressed', practice.territoryVisible ? 'true' : 'false');
+    refs.territoryBtn.title = (practice.territoryVisible ? 'Hide' : 'Estimate') + ' territory ownership';
+  }
+
+  function announceTerritory() {
+    var report = currentTerritoryReport();
+    var summary = report ? Practice.territorySummary(report) : null;
+    if (!summary) return;
+    var text = 'Territory estimate from ' + summary.samples + ' playouts. Black ' +
+      summary.black + '%, White ' + summary.white + '%, neutral ' + summary.neutral + '%.';
+    setStatusSub(text);
+    announce(text);
+  }
+
+  async function toggleTerritory() {
+    var practice = state.practice;
+    var snap = state.snap;
+    if (!state.engineReady || !snap || snap.over || state.scenarioResult || state.thinking || state.busy) return;
+    if (snap.turn !== state.humanColor || practice.hintPending) return;
+
+    if (practice.territoryVisible) {
+      practice.territoryVisible = false;
+      setStatusSub('Territory heatmap hidden.');
+      announce('Territory heatmap hidden.');
+      render();
+      return;
+    }
+
+    var simulations = territorySimulationCount();
+    if (practice.territoryReport && practice.territorySimulations === simulations &&
+        Practice.reportMatchesSnapshot(practice.territoryReport, snap)) {
+      practice.territoryVisible = true;
+      practice.territoryError = '';
+      render();
+      announceTerritory();
+      return;
+    }
+    if (mainSearchPending()) {
+      refuseDuringMainSearch('estimate territory');
+      return;
+    }
+
+    var request = Practice.createRequest(state.gen, snap);
+    practice.hintRequest = request;
+    practice.hintPending = true;
+    practice.analysisPurpose = 'territory';
+    practice.hintVisible = false;
+    practice.territoryReport = null;
+    practice.territoryVisible = false;
+    practice.territoryError = '';
+    practice.territorySimulations = simulations;
+    setStatusSub('Estimating territory…');
+    render();
+    announce('Estimating territory.');
+    await nextPaint();
+    if (!hintRequestIsCurrent(request)) return;
+
+    var res;
+    try {
+      res = await engine.call('territory', [simulations, randomSeed()], 120000);
+    } catch (err) {
+      if (!hintRequestIsCurrent(request)) return;
+      if (err.timeout) {
+        state.searchStuck = true;
+        practice.territoryError = 'The territory search took too long. Cancel or start a new game.';
+      } else {
+        practice.hintPending = false;
+        practice.hintRequest = null;
+        practice.territoryError = 'The territory search stopped. Try again.';
+        if (!err.aborted && err.message) practice.territoryError += ' ' + err.message;
+      }
+      setStatusSub(practice.territoryError);
+      announce(practice.territoryError);
+      render();
+      if (!err.timeout) maybeCoach(state.gen);
+      return;
+    }
+    if (!hintRequestIsCurrent(request)) return;
+
+    practice.hintPending = false;
+    practice.hintRequest = null;
+    state.searchStuck = false;
+    if (!res || res.status !== 1 || !res.report ||
+        !Practice.reportMatchesSnapshot(res.report, state.snap)) {
+      practice.territoryError = 'The engine could not estimate this position. Try again.';
+      setStatusSub(practice.territoryError);
+      announce(practice.territoryError);
+      render();
+      maybeCoach(state.gen);
+      return;
+    }
+
+    practice.territoryReport = res.report;
+    practice.territoryVisible = true;
+    practice.territoryError = '';
+    render();
+    announceTerritory();
+    maybeCoach(state.gen);
   }
 
   function hintRequestIsCurrent(request) {
@@ -2670,7 +2916,8 @@ __PRACTICE_JS__
     state.practice.coachStatus = enabled ? coachDefaultStatus() : '';
     if (!enabled) {
       state.practice.coachReview = null;
-      if (state.practice.hintPending && state.practice.analysisPurpose !== 'hint') {
+      if (state.practice.hintPending &&
+          (state.practice.analysisPurpose === 'coach' || state.practice.analysisPurpose === 'coachPost')) {
         cancelHint();
         return;
       }
@@ -2880,7 +3127,8 @@ __PRACTICE_JS__
     if (g !== state.gen) return;
 
     state.busy = false;
-    var text = purpose === 'coachPost' ? 'Coach evaluation cancelled.' :
+    var text = purpose === 'territory' ? 'Territory search cancelled.' :
+      purpose === 'coachPost' ? 'Coach evaluation cancelled.' :
       purpose === 'coach' ? 'Coach search cancelled. Your move.' : 'Hint cancelled. Your move.';
     setStatusSub(text);
     announce(text);
@@ -3359,6 +3607,8 @@ __PRACTICE_JS__
     refs.undoBtn.addEventListener('click', function () { undo(); });
     refs.hintBtn.addEventListener('click', function () { toggleHint(); });
     refs.hintCancelBtn.addEventListener('click', function () { cancelHint(); });
+    refs.territoryBtn.addEventListener('click', function () { toggleTerritory(); });
+    refs.territoryCancelBtn.addEventListener('click', function () { cancelHint(); });
     refs.tacticalBtn.addEventListener('click', function () { toggleTactical(); });
     refs.scenarioLoadBtn.addEventListener('click', function () { loadScenario(refs.scenarioSelect.value); });
     refs.scenarioRetryBtn.addEventListener('click', retryScenario);

@@ -61,9 +61,27 @@ function analysisReport() {
   };
 }
 
+function territoryReport() {
+  if (go.go_territory_move_number() < 0) return null;
+  const black = [];
+  const white = [];
+  for (let point = 0; point < 81; point++) {
+    black.push(go.go_territory_black(point));
+    white.push(go.go_territory_white(point));
+  }
+  return {
+    positionHash: [go.go_territory_position_hash_lo(), go.go_territory_position_hash_hi()],
+    moveNumber: go.go_territory_move_number(),
+    turn: go.go_territory_turn(),
+    samples: go.go_territory_samples(),
+    black,
+    white
+  };
+}
+
 // Initial state and a real capture through the embedded module.
 go.go_reset(1);
-assert.equal(go.go_version(), 120);
+assert.equal(go.go_version(), 130);
 assert.equal(go.go_turn(), 1);
 assert.equal(go.go_move_number(), 0);
 assert(board().every((point) => point === 0));
@@ -106,6 +124,7 @@ assert.equal(go.go_winner(), 2);
 assert.equal(go.go_margin_x2(), -13);
 assert.equal(go.go_play(0), -1);
 assert.equal(go.go_analyze(8, 1), 0, 'analysis must refuse a finished game');
+assert.equal(go.go_territory(8, 1), 0, 'territory must refuse a finished game');
 
 // The actual Wasm AI returns, plays, and reproduces a legal move.
 go.go_reset(5);
@@ -150,6 +169,29 @@ assert.equal(go.go_analyze(64, 12345), 1);
 assert.deepEqual(analysisReport(), firstReport);
 assert.equal(go.go_play(0), 1);
 assert.equal(analysisReport(), null, 'a move must invalidate practice analysis');
+
+// Territory estimates are deterministic, bounded, and non-mutating.
+go.go_reset(5);
+const hashBeforeTerritory = positionHash();
+assert.equal(go.go_territory(16, 99), 1);
+const firstTerritory = territoryReport();
+assert(firstTerritory);
+assert.equal(firstTerritory.samples, 16);
+assert.equal(firstTerritory.moveNumber, 0);
+assert.equal(firstTerritory.turn, 1);
+assert.deepEqual(firstTerritory.positionHash, hashBeforeTerritory);
+assert.deepEqual(positionHash(), hashBeforeTerritory);
+assert.equal(go.go_move_number(), 0);
+assert(board().every((point) => point === 0));
+for (let point = 0; point < 81; point++) {
+  assert(firstTerritory.black[point] + firstTerritory.white[point] <= 16);
+}
+go.go_reset(5);
+assert.equal(territoryReport(), null, 'reset must invalidate territory estimates');
+assert.equal(go.go_territory(16, 99), 1);
+assert.deepEqual(territoryReport(), firstTerritory);
+assert.equal(go.go_play(0), 1);
+assert.equal(territoryReport(), null, 'a move must invalidate territory estimates');
 
 // Exercise the same self-contained factory that the browser and worker use.
 const factoryStart = html.indexOf('  function engineOpsFactory(wasm) {');
@@ -214,7 +256,15 @@ assert.equal(workerAnalysis.ok, true);
 assert.equal(workerAnalysis.result.status, 1);
 assert(workerAnalysis.result.report.children.length > 0);
 assert.equal(workerAnalysis.result.report.positionHash, workerBefore.result.positionHash);
-const workerAfter = await callWorker({ type: 'call', id: 3, method: 'state', args: [] });
+const workerTerritory = await callWorker({
+  type: 'call', id: 3, method: 'territory', args: [16, 99]
+});
+assert.equal(workerTerritory.ok, true);
+assert.equal(workerTerritory.result.status, 1);
+assert.equal(workerTerritory.result.report.samples, 16);
+assert.equal(workerTerritory.result.report.positionHash, workerBefore.result.positionHash);
+assert(workerTerritory.result.report.black.length === 81);
+const workerAfter = await callWorker({ type: 'call', id: 4, method: 'state', args: [] });
 assert.deepEqual(plain(workerAfter.result), plain(workerBefore.result));
 
 // Play a complete AI-vs-AI game using only the final HTML's embedded Wasm.

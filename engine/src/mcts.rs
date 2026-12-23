@@ -106,10 +106,9 @@ fn build_untried(
     out.into_iter().map(|(mv, prior, _)| (mv, prior)).collect()
 }
 
-/// Heuristic-biased random playout; returns the result z from black's
-/// perspective (+1 / 0 / -1). Fills `markers` with the color that first
-/// played each point (for RAVE). Simple ko only (see module docs).
-fn playout(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> f32 {
+/// Heuristic-biased random playout. Returns the result from Black's perspective
+/// and the final board. Simple ko only (see module docs).
+fn playout_board(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> (f32, Board) {
     let mut b = *start;
     let limit = start.move_number + MAX_PLAYOUT_EXTRA;
     let mut last = b.last_move;
@@ -200,12 +199,58 @@ fn playout(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> f32 {
         last = b.last_move;
     }
     let mx = margin_x2(&b);
-    if mx > 0 {
+    let result = if mx > 0 {
         1.0
     } else if mx < 0 {
         -1.0
     } else {
         0.0
+    };
+    (result, b)
+}
+
+/// Heuristic-biased random playout; returns the result z from black's
+/// perspective (+1 / 0 / -1). Fills `markers` with the color that first
+/// played each point (for RAVE).
+fn playout(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> f32 {
+    playout_board(start, rng, markers).0
+}
+
+/// Ownership counts from independent seeded playouts. Playouts use simple ko
+/// and the same move limit as MCTS, so these counts are estimates.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TerritoryReport {
+    pub position_hash: u64,
+    pub move_number: u32,
+    pub player: u8,
+    pub simulations: u32,
+    pub black: [u32; 81],
+    pub white: [u32; 81],
+}
+
+pub fn territory(root: &Board, simulations: u32, rng: &mut Rng) -> TerritoryReport {
+    let simulations = simulations.max(1);
+    let mut black = [0u32; 81];
+    let mut white = [0u32; 81];
+    for _ in 0..simulations {
+        let mut markers = [0u8; 81];
+        let (_, final_board) = playout_board(root, rng, &mut markers);
+        let owner = crate::board::ownership(&final_board);
+        for point in 0..81 {
+            if owner[point] == 1 {
+                black[point] += 1;
+            } else if owner[point] == 2 {
+                white[point] += 1;
+            }
+        }
+    }
+    TerritoryReport {
+        position_hash: zobrist::hash(root),
+        move_number: root.move_number,
+        player: root.to_move,
+        simulations,
+        black,
+        white,
     }
 }
 
@@ -535,6 +580,43 @@ mod tests {
         assert_eq!(bb.point[40], 2);
         let mv = search(&bb, &[zobrist::hash(&bb)], 256, &mut Rng::new(7));
         assert!(mv == PASS || bb.move_features(mv as usize).1);
+    }
+
+    #[test]
+    fn territory_is_deterministic_and_bounded() {
+        let board = Board::new();
+        let first = territory(&board, 32, &mut Rng::new(73));
+        let second = territory(&board, 32, &mut Rng::new(73));
+        assert_eq!(first, second);
+        assert_eq!(first.simulations, 32);
+        for point in 0..81 {
+            assert!(first.black[point] + first.white[point] <= 32);
+        }
+    }
+
+    #[test]
+    fn territory_matches_a_full_black_board() {
+        let mut board = Board::new();
+        board.point.fill(1);
+        let report = territory(&board, 8, &mut Rng::new(19));
+        assert!(report.black.iter().all(|&count| count == 8));
+        assert!(report.white.iter().all(|&count| count == 0));
+    }
+
+    #[test]
+    fn playout_board_result_matches_final_score() {
+        let board = Board::new();
+        let mut markers = [0u8; 81];
+        let (result, final_board) = playout_board(&board, &mut Rng::new(5), &mut markers);
+        let margin = margin_x2(&final_board);
+        let expected = if margin > 0 {
+            1.0
+        } else if margin < 0 {
+            -1.0
+        } else {
+            0.0
+        };
+        assert_eq!(result, expected);
     }
 
     #[test]

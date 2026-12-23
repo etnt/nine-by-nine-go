@@ -155,6 +155,42 @@
     };
   }
 
+  function territoryPoint(report, index) {
+    if (!report || index < 0 || index >= 81) return null;
+    var samples = Number(report.samples);
+    if (!samples || samples < 0 || !report.black || !report.white) return null;
+    var blackCount = Number(report.black[index]);
+    var whiteCount = Number(report.white[index]);
+    var black = Math.round(100 * blackCount / samples);
+    var white = Math.round(100 * whiteCount / samples);
+    return {
+      black: black,
+      white: white,
+      neutral: Math.max(0, 100 - black - white),
+      owner: blackCount === whiteCount ? 0 : blackCount > whiteCount ? 1 : 2,
+      strength: Math.max(blackCount, whiteCount) / samples
+    };
+  }
+
+  function territorySummary(report) {
+    if (!report || !Number(report.samples)) return null;
+    var black = 0;
+    var white = 0;
+    for (var point = 0; point < 81; point++) {
+      black += Number(report.black[point]);
+      white += Number(report.white[point]);
+    }
+    var total = 81 * Number(report.samples);
+    var blackPercent = Math.round(100 * black / total);
+    var whitePercent = Math.round(100 * white / total);
+    return {
+      black: blackPercent,
+      white: whitePercent,
+      neutral: Math.max(0, 100 - blackPercent - whitePercent),
+      samples: Number(report.samples)
+    };
+  }
+
   function turnAt(length, initialTurn) {
     var even = Number(length) % 2 === 0;
     if (Number(initialTurn) === 2) return even ? 2 : 1;
@@ -231,6 +267,8 @@
     reviewMove: reviewMove,
     reviewMoveWithReply: reviewMoveWithReply,
     reviewFinishedMove: reviewFinishedMove,
+    territoryPoint: territoryPoint,
+    territorySummary: territorySummary,
     turnAt: turnAt,
     countHumanMoves: countHumanMoves,
     evaluateScenario: evaluateScenario,

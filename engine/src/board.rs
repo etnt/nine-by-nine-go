@@ -367,46 +367,44 @@ impl Board {
     }
 }
 
-/// Chinese area scoring: (black points, white points) = stones + surrounded
-/// empty regions, komi NOT included.
-pub fn area(b: &Board) -> (i32, i32) {
-    let mut black = 0i32;
-    let mut white = 0i32;
-    for &p in b.point.iter() {
-        if p == 1 {
-            black += 1;
-        } else if p == 2 {
-            white += 1;
+/// Owner of every point: 0 neutral, 1 Black, 2 White. Stones belong to their
+/// color. An empty region belongs to its only bordering color, or to nobody.
+pub fn ownership(b: &Board) -> [u8; 81] {
+    let mut owner = [0u8; 81];
+    for point in 0..81 {
+        if b.point[point] != 0 {
+            owner[point] = b.point[point];
         }
     }
-    // Empty regions: credit to the sole bordering color; neutral otherwise.
+
     let mut seen = [false; 81];
     let mut stack = [0u8; 81];
     for start in 0..81 {
         if b.point[start] != 0 || seen[start] {
             continue;
         }
-        let mut sp = 0usize;
-        stack[sp] = start as u8;
-        sp += 1;
-        seen[start] = true;
-        let mut size = 0usize;
+        let mut region = [0u8; 81];
+        let mut region_len = 0usize;
+        let mut sp = 1usize;
         let mut touch_b = false;
         let mut touch_w = false;
+        stack[0] = start as u8;
+        seen[start] = true;
         while sp > 0 {
             sp -= 1;
-            let p = stack[sp] as usize;
-            size += 1;
-            for &n in NEIGH[p].iter() {
-                if n == 81 {
+            let point = stack[sp] as usize;
+            region[region_len] = point as u8;
+            region_len += 1;
+            for &neighbor in NEIGH[point].iter() {
+                if neighbor == 81 {
                     continue;
                 }
-                let n = n as usize;
-                match b.point[n] {
+                let neighbor = neighbor as usize;
+                match b.point[neighbor] {
                     0 => {
-                        if !seen[n] {
-                            seen[n] = true;
-                            stack[sp] = n as u8;
+                        if !seen[neighbor] {
+                            seen[neighbor] = true;
+                            stack[sp] = neighbor as u8;
                             sp += 1;
                         }
                     }
@@ -415,10 +413,30 @@ pub fn area(b: &Board) -> (i32, i32) {
                 }
             }
         }
-        if touch_b && !touch_w {
-            black += size as i32;
-        } else if touch_w && !touch_b {
-            white += size as i32;
+        let color = if touch_b == touch_w {
+            0
+        } else if touch_b {
+            1
+        } else {
+            2
+        };
+        for &point in region[..region_len].iter() {
+            owner[point as usize] = color;
+        }
+    }
+    owner
+}
+
+/// Chinese area scoring: (black points, white points) = stones + surrounded
+/// empty regions, komi NOT included.
+pub fn area(b: &Board) -> (i32, i32) {
+    let mut black = 0i32;
+    let mut white = 0i32;
+    for owner in ownership(b) {
+        if owner == 1 {
+            black += 1;
+        } else if owner == 2 {
+            white += 1;
         }
     }
     (black, white)
@@ -602,6 +620,46 @@ mod tests {
         let report = group.liberty_report();
         assert_eq!(report[40], 1);
         assert_eq!(report[41], 1);
+    }
+
+    #[test]
+    fn ownership_matches_area_scoring() {
+        let empty = Board::new();
+        assert!(ownership(&empty).iter().all(|&owner| owner == 0));
+        assert_eq!(area(&empty), (0, 0));
+
+        let mut black = Board::new();
+        black.point[40] = 1;
+        assert!(ownership(&black).iter().all(|&owner| owner == 1));
+        assert_eq!(area(&black), (81, 0));
+
+        let mut shared = Board::new();
+        shared.point[0] = 2;
+        shared.point[40] = 1;
+        shared.point[41] = 1;
+        let owner = ownership(&shared);
+        assert_eq!(owner[0], 2);
+        assert_eq!(owner[40], 1);
+        assert_eq!(owner[41], 1);
+        assert_eq!(owner[1], 0, "a region touching both colors is neutral");
+        assert_eq!(area(&shared), (2, 1));
+
+        let mut eye = Board::new();
+        eye.point[1] = 2;
+        eye.point[9] = 2;
+        eye.point[40] = 1;
+        let owner = ownership(&eye);
+        assert_eq!(
+            owner[0], 2,
+            "a one-point eye belongs to its surrounding color"
+        );
+        assert_eq!(area(&eye), (1, 3));
+
+        let captured = seq(&[39, 40, 41, PASS, 31, PASS, 49]).unwrap();
+        let owner = ownership(&captured);
+        let black = owner.iter().filter(|&&value| value == 1).count() as i32;
+        let white = owner.iter().filter(|&&value| value == 2).count() as i32;
+        assert_eq!(area(&captured), (black, white));
     }
 
     #[test]
