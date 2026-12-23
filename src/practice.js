@@ -205,6 +205,29 @@
     return count;
   }
 
+  function isSimpleEye(board, point, color) {
+    if (!board || Number(board[point]) !== 0) return false;
+    var row = Math.floor(point / 9);
+    var col = point % 9;
+    var neighbors = [];
+    if (row > 0) neighbors.push(point - 9);
+    if (row < 8) neighbors.push(point + 9);
+    if (col > 0) neighbors.push(point - 1);
+    if (col < 8) neighbors.push(point + 1);
+    for (var i = 0; i < neighbors.length; i++) {
+      if (Number(board[neighbors[i]]) !== Number(color)) return false;
+    }
+    return neighbors.length > 0;
+  }
+
+  function countEyes(board, points, color) {
+    var count = 0;
+    for (var i = 0; i < (points || []).length; i++) {
+      if (isSimpleEye(board, Number(points[i]), color)) count++;
+    }
+    return count;
+  }
+
   function evaluateScenario(goal, snapshot, startSnapshot, humanMoves) {
     if (!goal || !snapshot || !startSnapshot) return '';
     if (goal.type === 'capture') {
@@ -228,6 +251,12 @@
       if (Number(humanMoves) >= Number(goal.turns)) {
         return enoughLiberties ? 'success' : 'failure';
       }
+      return snapshot.over ? 'failure' : '';
+    }
+    if (goal.type === 'eyes') {
+      var eyes = countEyes(snapshot.board, goal.points, goal.color);
+      if (eyes >= Number(goal.minEyes)) return 'success';
+      if (Number(goal.turns) > 0 && Number(humanMoves) >= Number(goal.turns)) return 'failure';
       return snapshot.over ? 'failure' : '';
     }
     if (goal.type === 'win') {
@@ -272,6 +301,8 @@
     turnAt: turnAt,
     countHumanMoves: countHumanMoves,
     evaluateScenario: evaluateScenario,
+    isSimpleEye: isSimpleEye,
+    countEyes: countEyes,
     tacticalLiberty: tacticalLiberty,
     libertyLabel: libertyLabel,
     formatWinRate: formatWinRate

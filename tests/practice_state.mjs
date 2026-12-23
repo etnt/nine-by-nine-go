@@ -195,6 +195,20 @@ assert.equal(Practice.evaluateScenario(
 assert.equal(Practice.evaluateScenario(
   { type: 'win', color: 2 }, startSnapshot, startSnapshot, 0), '');
 
+const eyeBoard = Array(81).fill(0);
+eyeBoard[1] = 1; eyeBoard[9] = 1;
+eyeBoard[3] = 1; eyeBoard[10] = 1; eyeBoard[12] = 1; eyeBoard[20] = 1;
+assert.equal(Practice.isSimpleEye(eyeBoard, 0, 1), true);
+assert.equal(Practice.isSimpleEye(eyeBoard, 2, 1), false);
+assert.equal(Practice.countEyes(eyeBoard, [0, 2, 11], 1), 1);
+eyeBoard[2] = 1;
+assert.equal(Practice.isSimpleEye(eyeBoard, 11, 1), true);
+assert.equal(Practice.countEyes(eyeBoard, [0, 2, 11], 1), 2);
+const eyeGoal = { type: 'eyes', color: 1, points: [0, 2, 11], minEyes: 2, turns: 1 };
+const eyeSnapshot = { ...startSnapshot, board: eyeBoard };
+assert.equal(Practice.evaluateScenario(eyeGoal, eyeSnapshot, startSnapshot, 1), 'success');
+assert.equal(Practice.evaluateScenario(eyeGoal, { ...startSnapshot, board: eyeBoard.map((value, index) => index === 2 ? 0 : value) }, startSnapshot, 1), 'failure');
+
 assert.equal(Practice.tacticalLiberty(1, true), 1);
 assert.equal(Practice.tacticalLiberty(2, true), 2);
 assert.equal(Practice.tacticalLiberty(3, true), 0);

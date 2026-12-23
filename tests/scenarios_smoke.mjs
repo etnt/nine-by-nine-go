@@ -109,6 +109,87 @@ for (const scenario of scenarios) {
       scenario.goal, failed, retryStart,
       Practice.countHumanMoves([81], retryStart.turn, scenario.humanColor)), 'failure');
   }
+
+  if (scenario.id === 'capture-two-center') {
+    assert.equal(start.liberties[40], 1);
+    assert.equal(start.liberties[41], 1);
+    playAll([49]);
+    const captured = snapshot();
+    assert.equal(captured.captures[0], 2);
+    assert.equal(Practice.evaluateScenario(scenario.goal, captured, start, 1), 'success');
+
+    const retryStart = loadSetup(scenario);
+    playAll([81]);
+    const failed = snapshot();
+    assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
+  }
+
+  if (scenario.id === 'escape-corner-stone') {
+    assert.equal(start.liberties[0], 1);
+    playAll([9]);
+    const saved = snapshot();
+    assert(saved.liberties[0] >= 2);
+    assert.equal(Practice.evaluateScenario(scenario.goal, saved, start, 1), 'success');
+
+    const retryStart = loadSetup(scenario);
+    playAll([81]);
+    const failed = snapshot();
+    assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
+  }
+
+  if (scenario.id === 'capture-side-pair') {
+    assert.equal(start.liberties[9], 1);
+    assert.equal(start.liberties[18], 1);
+    playAll([10]);
+    const captured = snapshot();
+    assert.equal(captured.captures[0], 2);
+    assert.equal(Practice.evaluateScenario(scenario.goal, captured, start, 1), 'success');
+
+    const retryStart = loadSetup(scenario);
+    playAll([81]);
+    const failed = snapshot();
+    assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
+  }
+
+  if (scenario.id === 'escape-edge-group') {
+    assert.equal(start.liberties[0], 1);
+    assert.equal(start.liberties[9], 1);
+    playAll([18]);
+    const saved = snapshot();
+    assert(saved.liberties[0] >= 2 && saved.liberties[9] >= 2);
+    assert.equal(Practice.evaluateScenario(scenario.goal, saved, start, 1), 'success');
+
+    const retryStart = loadSetup(scenario);
+    playAll([81]);
+    const failed = snapshot();
+    assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
+  }
+
+  if (scenario.id === 'make-two-eyes') {
+    assert.equal(Practice.countEyes(start.board, scenario.goal.points, 1), 1);
+    playAll([2]);
+    const formed = snapshot();
+    assert.equal(Practice.countEyes(formed.board, scenario.goal.points, 1), 2);
+    assert.equal(Practice.evaluateScenario(scenario.goal, formed, start, 1), 'success');
+
+    const retryStart = loadSetup(scenario);
+    playAll([81]);
+    const failed = snapshot();
+    assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
+  }
+
+  if (scenario.id === 'capture-corner-stone') {
+    assert.equal(start.liberties[0], 1);
+    playAll([9]);
+    const captured = snapshot();
+    assert.equal(captured.captures[0], 1);
+    assert.equal(Practice.evaluateScenario(scenario.goal, captured, start, 1), 'success');
+
+    const retryStart = loadSetup(scenario);
+    playAll([81]);
+    const failed = snapshot();
+    assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
+  }
 }
 
 console.log(`Scenario smoke test passed (${scenarios.length} scenarios).`);

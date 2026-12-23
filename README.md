@@ -18,7 +18,7 @@ The optional move-review coach analyzes before your turn and runs a follow-up se
 
 The Territory button runs 200 seeded simulated games from the current position. It shades each point by estimated Black or White ownership. Shared regions stay neutral. The heatmap is an estimate, not dead-stone detection or a final score. The engine does not change. You can hide or cancel the estimate. The estimate summary appears in the game status area.
 
-The Practice panel also loads four capture and life-and-death scenarios. Two puzzles use the center. Two puzzles use a three-stone corner group. Load starts a preset. Retry restores its setup. Exit returns to a normal game. Scenario goals and results appear in the panel.
+The Practice panel also loads ten capture and life-and-death scenarios. They cover center groups, corner groups, side groups, and an eye-forming shape. Load starts a preset. Retry restores its setup. Exit returns to a normal game. Scenario goals and results appear in the panel.
 
 Try it [here](https://etnt.github.io/nine-by-nine-go)
 
