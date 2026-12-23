@@ -23,6 +23,86 @@ use rng::Rng;
 /// (tests) serialize through the mutex as well.
 static GAME: Mutex<Option<Game>> = Mutex::new(None);
 
+/// Stable storage for the latest on-demand liberty report.
+static LIBERTIES: Mutex<[u8; 81]> = Mutex::new([0; 81]);
+
+#[derive(Clone, Debug)]
+struct AnalysisChild {
+    mv: i32,
+    visits: u32,
+    win_rate_x10000: i32,
+}
+
+#[derive(Clone, Debug)]
+struct Analysis {
+    position_hash: u64,
+    move_number: u32,
+    turn: i32,
+    simulations: u32,
+    best_move: i32,
+    root_visits: u32,
+    root_win_rate_x10000: i32,
+    children: Vec<AnalysisChild>,
+}
+
+/// The latest practice report. Game-state calls invalidate this report.
+static ANALYSIS: Mutex<Option<Analysis>> = Mutex::new(None);
+
+fn clear_analysis() {
+    let mut guard = match ANALYSIS.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = None;
+}
+
+fn set_analysis(analysis: Analysis) {
+    let mut guard = match ANALYSIS.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = Some(analysis);
+}
+
+fn with_analysis<R>(f: impl FnOnce(&Option<Analysis>) -> R) -> R {
+    let guard = match ANALYSIS.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    f(&guard)
+}
+
+fn win_rate_x10000(value_sum: f32, visits: u32) -> i32 {
+    if visits == 0 {
+        return -1;
+    }
+    let rate = (value_sum / visits as f32 + 1.0) / 2.0;
+    (rate.clamp(0.0, 1.0) * 10000.0).round() as i32
+}
+
+fn analysis_from_report(report: mcts::SearchReport) -> Analysis {
+    let root_win_rate_x10000 = win_rate_x10000(report.root_value_sum, report.root_visits);
+    let children = report
+        .children
+        .iter()
+        .map(|child| AnalysisChild {
+            mv: child.mv,
+            visits: child.visits,
+            win_rate_x10000: win_rate_x10000(child.value_sum, child.visits),
+        })
+        .collect();
+    Analysis {
+        position_hash: report.position_hash,
+        move_number: report.move_number,
+        turn: report.player as i32,
+        simulations: report.simulations,
+        best_move: report.best_move,
+        root_visits: report.root_visits,
+        root_win_rate_x10000,
+        children,
+    }
+}
+
 /// Run `f` with the current game, lazily creating a fresh one if needed.
 fn with_game<R>(f: impl FnOnce(&mut Game) -> R) -> R {
     let mut guard = match GAME.lock() {
@@ -35,10 +115,15 @@ fn with_game<R>(f: impl FnOnce(&mut Game) -> R) -> R {
     f(guard.as_mut().unwrap())
 }
 
+fn current_position_hash() -> u64 {
+    with_game(|g| zobrist::hash(&g.board))
+}
+
 /// Reset to a fresh game. `seed` is accepted for API symmetry; the game start
 /// is deterministic regardless (search randomness is seeded per genmove).
 #[no_mangle]
 pub extern "C" fn go_reset(seed: u32) {
+    clear_analysis();
     let _ = seed;
     let mut guard = match GAME.lock() {
         Ok(g) => g,
@@ -51,6 +136,7 @@ pub extern "C" fn go_reset(seed: u32) {
 /// Returns 1 on success, 0 if illegal, -1 if the game is already over.
 #[no_mangle]
 pub extern "C" fn go_play(mv: i32) -> i32 {
+    clear_analysis();
     with_game(|g| g.play(mv))
 }
 
@@ -63,6 +149,7 @@ pub extern "C" fn go_play(mv: i32) -> i32 {
 /// identical (state, sims, seed).
 #[no_mangle]
 pub extern "C" fn go_genmove(simulations: u32, seed: u32) -> i32 {
+    clear_analysis();
     with_game(|g| {
         if g.over {
             return -1;
@@ -94,6 +181,19 @@ pub extern "C" fn go_genmove(simulations: u32, seed: u32) -> i32 {
 #[no_mangle]
 pub extern "C" fn go_board_ptr() -> *const u8 {
     with_game(|g| g.board.point.as_ptr())
+}
+
+/// Pointer to 81 liberty categories, recomputed without changing game state.
+/// Values are 0 empty, 1 one liberty, 2 two liberties, 3 three or more.
+#[no_mangle]
+pub extern "C" fn go_liberties_ptr() -> *const u8 {
+    let report = with_game(|g| g.board.liberty_report());
+    let mut guard = match LIBERTIES.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = report;
+    guard.as_ptr()
 }
 
 /// 1 black to move, 2 white.
@@ -157,10 +257,140 @@ pub extern "C" fn go_is_legal(mv: i32) -> i32 {
     with_game(|g| g.is_legal(mv) as i32)
 }
 
+/// Current board hash, split into two 32-bit values for JavaScript callers.
+#[no_mangle]
+pub extern "C" fn go_position_hash_lo() -> u32 {
+    current_position_hash() as u32
+}
+
+#[no_mangle]
+pub extern "C" fn go_position_hash_hi() -> u32 {
+    (current_position_hash() >> 32) as u32
+}
+
+/// Run MCTS without applying a move. Returns 1 with a report, or 0 when the
+/// game is over. The report remains available until the next game-state call.
+#[no_mangle]
+pub extern "C" fn go_analyze(simulations: u32, seed: u32) -> i32 {
+    clear_analysis();
+    let report = with_game(|g| {
+        if g.over {
+            None
+        } else {
+            let sims = simulations.max(1);
+            Some(mcts::search_report(
+                &g.board,
+                &g.history,
+                sims,
+                &mut Rng::new(seed),
+            ))
+        }
+    });
+    if let Some(report) = report {
+        set_analysis(analysis_from_report(report));
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_position_hash_lo() -> u32 {
+    with_analysis(|a| a.as_ref().map_or(0, |report| report.position_hash as u32))
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_position_hash_hi() -> u32 {
+    with_analysis(|a| {
+        a.as_ref()
+            .map_or(0, |report| (report.position_hash >> 32) as u32)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_move_number() -> i32 {
+    with_analysis(|a| a.as_ref().map_or(-1, |report| report.move_number as i32))
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_turn() -> i32 {
+    with_analysis(|a| a.as_ref().map_or(-1, |report| report.turn))
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_simulations() -> u32 {
+    with_analysis(|a| a.as_ref().map_or(0, |report| report.simulations))
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_best_move() -> i32 {
+    with_analysis(|a| a.as_ref().map_or(-1, |report| report.best_move))
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_root_visits() -> u32 {
+    with_analysis(|a| a.as_ref().map_or(0, |report| report.root_visits))
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_root_win_rate_x10000() -> i32 {
+    with_analysis(|a| a.as_ref().map_or(-1, |report| report.root_win_rate_x10000))
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_child_count() -> i32 {
+    with_analysis(|a| a.as_ref().map_or(0, |report| report.children.len() as i32))
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_child_move(index: i32) -> i32 {
+    with_analysis(|a| {
+        a.as_ref()
+            .and_then(|report| {
+                if index < 0 {
+                    None
+                } else {
+                    report.children.get(index as usize)
+                }
+            })
+            .map_or(-1, |child| child.mv)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_child_visits(index: i32) -> u32 {
+    with_analysis(|a| {
+        a.as_ref()
+            .and_then(|report| {
+                if index < 0 {
+                    None
+                } else {
+                    report.children.get(index as usize)
+                }
+            })
+            .map_or(0, |child| child.visits)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn go_analysis_child_win_rate_x10000(index: i32) -> i32 {
+    with_analysis(|a| {
+        a.as_ref()
+            .and_then(|report| {
+                if index < 0 {
+                    None
+                } else {
+                    report.children.get(index as usize)
+                }
+            })
+            .map_or(-1, |child| child.win_rate_x10000)
+    })
+}
+
 /// Engine version (semver major*100 + minor*10 + patch).
 #[no_mangle]
 pub extern "C" fn go_version() -> i32 {
-    100
+    120
 }
 
 #[cfg(test)]
@@ -174,7 +404,7 @@ mod tests {
     fn c_abi_full_contract() {
         // --- reset & version ---
         go_reset(0);
-        assert_eq!(go_version(), 100);
+        assert_eq!(go_version(), 120);
         assert_eq!(go_turn(), 1);
         assert_eq!(go_last_move(), -1);
         assert_eq!(go_move_number(), 0);
@@ -209,6 +439,34 @@ mod tests {
         assert_eq!(go_captures(0), 0);
         assert_eq!(go_captures(3), 0);
         assert_eq!(go_move_number(), 7);
+
+        // --- liberty reports update after captures and keep a stable pointer ---
+        go_reset(0);
+        let liberty_ptr = go_liberties_ptr();
+        let liberties = unsafe { std::slice::from_raw_parts(liberty_ptr, 81) };
+        assert!(liberties.iter().all(|&value| value == 0));
+        for &m in &[39, 40, 41, 81] {
+            assert_eq!(go_play(m), 1);
+        }
+        let liberties = unsafe { std::slice::from_raw_parts(go_liberties_ptr(), 81) };
+        assert_eq!(liberties[40], 2);
+        for &m in &[31, 81] {
+            assert_eq!(go_play(m), 1);
+        }
+        let liberties = unsafe { std::slice::from_raw_parts(go_liberties_ptr(), 81) };
+        assert_eq!(liberties[40], 1);
+        assert_eq!(go_play(49), 1);
+        let liberties = unsafe { std::slice::from_raw_parts(go_liberties_ptr(), 81) };
+        assert_eq!(liberties[40], 0);
+        assert_eq!(go_liberties_ptr(), liberty_ptr);
+        go_reset(0);
+        assert_eq!(go_play(40), 1);
+        let liberties = unsafe { std::slice::from_raw_parts(go_liberties_ptr(), 81) };
+        assert_eq!(
+            liberties[40], 3,
+            "four center liberties use the capped value"
+        );
+        assert_eq!(go_liberties_ptr(), liberty_ptr);
 
         // --- suicide refused ---
         go_reset(0);
@@ -256,6 +514,8 @@ mod tests {
 
         // --- genmove: legal, deterministic, plays a full game ---
         go_reset(0);
+        assert_eq!(go_genmove(64, 12345), 3, "normal move selection changed");
+        go_reset(0);
         let a = go_genmove(96, 12345);
         assert!((0..=81).contains(&a));
         go_reset(0);
@@ -301,6 +561,72 @@ mod tests {
         assert_eq!(go_move_number(), 1);
         assert_eq!(go_last_move(), mv);
         assert_eq!(go_turn(), 2); // white to move after black's genmove
+
+        // --- practice analysis is deterministic and non-mutating ---
+        go_reset(7);
+        let initial_hash_lo = go_position_hash_lo();
+        let initial_hash_hi = go_position_hash_hi();
+        assert_eq!(go_analysis_move_number(), -1);
+        assert_eq!(go_analyze(64, 12345), 1);
+        assert_eq!(go_analysis_move_number(), 0);
+        assert_eq!(go_analysis_turn(), 1);
+        assert_eq!(go_analysis_simulations(), 64);
+        assert_eq!(go_analysis_root_visits(), 64);
+        assert_eq!(go_analysis_position_hash_lo(), initial_hash_lo);
+        assert_eq!(go_analysis_position_hash_hi(), initial_hash_hi);
+        assert_eq!(go_position_hash_lo(), initial_hash_lo);
+        assert_eq!(go_position_hash_hi(), initial_hash_hi);
+        assert_eq!(go_move_number(), 0);
+        assert_eq!(go_turn(), 1);
+        assert_eq!(go_last_move(), -1);
+        let root_rate = go_analysis_root_win_rate_x10000();
+        assert!((0..=10000).contains(&root_rate));
+        let board = unsafe { std::slice::from_raw_parts(go_board_ptr(), 81) };
+        assert!(board.iter().all(|&b| b == 0));
+
+        let child_count = go_analysis_child_count();
+        assert!(child_count > 0);
+        let mut previous_visits = u32::MAX;
+        let mut first_children = Vec::new();
+        for index in 0..child_count {
+            let child_move = go_analysis_child_move(index);
+            assert!((0..=81).contains(&child_move));
+            assert_eq!(go_is_legal(child_move), 1);
+            let visits = go_analysis_child_visits(index);
+            assert!(visits > 0);
+            assert!(visits <= previous_visits);
+            previous_visits = visits;
+            let rate = go_analysis_child_win_rate_x10000(index);
+            assert!((0..=10000).contains(&rate));
+            first_children.push((child_move, visits, rate));
+        }
+        assert!(go_is_legal(go_analysis_best_move()) == 1);
+        assert_eq!(go_analysis_child_move(-1), -1);
+        assert_eq!(go_analysis_child_move(child_count), -1);
+        assert_eq!(go_analysis_child_visits(child_count), 0);
+        assert_eq!(go_analysis_child_win_rate_x10000(child_count), -1);
+
+        go_reset(7);
+        assert_eq!(go_analysis_move_number(), -1);
+        assert_eq!(go_analyze(64, 12345), 1);
+        assert_eq!(go_analysis_root_win_rate_x10000(), root_rate);
+        let mut second_children = Vec::new();
+        for index in 0..child_count {
+            second_children.push((
+                go_analysis_child_move(index),
+                go_analysis_child_visits(index),
+                go_analysis_child_win_rate_x10000(index),
+            ));
+        }
+        assert_eq!(first_children, second_children);
+        assert_eq!(go_play(0), 1);
+        assert_eq!(go_analysis_move_number(), -1);
+
+        go_reset(7);
+        assert_eq!(go_play(81), 1);
+        assert_eq!(go_play(81), 1);
+        assert_eq!(go_analyze(64, 12345), 0);
+        assert_eq!(go_analysis_move_number(), -1);
 
         // The board pointer is stable across resets and moves: the storage
         // lives in a static and is rewritten in place.

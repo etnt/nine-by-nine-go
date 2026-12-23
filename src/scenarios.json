@@ -1,0 +1,58 @@
+[
+  {
+    "id": "capture-e5",
+    "title": "Capture one stone",
+    "instructions": "Play Black. Capture the white stone at E5.",
+    "setupMoves": [39, 40, 41, 81, 31, 81],
+    "humanColor": 1,
+    "simulations": 600,
+    "goal": { "type": "capture", "player": 1, "count": 1 },
+    "expectedBoard": "...............................b.......bwb.......................................",
+    "expectedTurn": 1,
+    "expectedCaptures": [0, 0],
+    "expectedPasses": 1,
+    "expectedMoveNumber": 6
+  },
+  {
+    "id": "save-group",
+    "title": "Save the center group",
+    "instructions": "Play Black. Give the group at E5 and F5 at least two liberties in one move.",
+    "setupMoves": [40, 81, 41, 31, 81, 32, 81, 42, 81, 49, 81, 39],
+    "humanColor": 1,
+    "simulations": 600,
+    "goal": { "type": "survive", "color": 1, "points": [40, 41], "turns": 1, "minLiberties": 2 },
+    "expectedBoard": "...............................ww......wbbw......w...............................",
+    "expectedTurn": 1,
+    "expectedCaptures": [0, 0],
+    "expectedPasses": 0,
+    "expectedMoveNumber": 12
+  },
+  {
+    "id": "corner-capture",
+    "title": "Capture the corner group",
+    "instructions": "Play Black. Capture the three white stones at A9, B9, and A8 in one move.",
+    "setupMoves": [2, 0, 18, 1, 81, 9],
+    "humanColor": 1,
+    "simulations": 600,
+    "goal": { "type": "capture", "player": 1, "count": 3, "turns": 1 },
+    "expectedBoard": "wwb......w........b..............................................................",
+    "expectedTurn": 1,
+    "expectedCaptures": [0, 0],
+    "expectedPasses": 0,
+    "expectedMoveNumber": 6
+  },
+  {
+    "id": "corner-escape",
+    "title": "Save the corner group",
+    "instructions": "Play Black. Give the group at A9, B9, and A8 at least two liberties in one move.",
+    "setupMoves": [0, 2, 1, 18, 9, 81],
+    "humanColor": 1,
+    "simulations": 600,
+    "goal": { "type": "survive", "color": 1, "points": [0, 1, 9], "turns": 1, "minLiberties": 2 },
+    "expectedBoard": "bbw......b........w..............................................................",
+    "expectedTurn": 1,
+    "expectedCaptures": [0, 0],
+    "expectedPasses": 1,
+    "expectedMoveNumber": 6
+  }
+]

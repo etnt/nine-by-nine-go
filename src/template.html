@@ -392,6 +392,58 @@
   }
   .point.nudge { box-shadow: 0 0 0 3px rgba(224, 115, 95, 0.9); }
 
+  .point .hint-marker {
+    inset: 50% auto auto 50%;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--amber-soft);
+    border-radius: 50%;
+    background: rgba(23, 19, 15, 0.92);
+    color: var(--amber-soft);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    opacity: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+  .point .hint-marker.on { opacity: 1; }
+  .point .hint-marker.rank-1 {
+    background: var(--amber-soft);
+    color: var(--amber-ink);
+  }
+
+  .point.libs-1 .stone { outline: 2px solid var(--red); outline-offset: 1px; }
+  .point.libs-2 .stone { outline: 2px dashed var(--amber-soft); outline-offset: 1px; }
+  .point .liberty-marker {
+    inset: -2px -2px auto auto;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--red);
+    color: #17130f;
+    font-family: var(--font);
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    opacity: 0;
+  }
+  .point .liberty-marker.on { opacity: 1; }
+  .point.libs-2 .liberty-marker {
+    border-radius: 3px;
+    background: var(--amber-soft);
+    color: var(--amber-ink);
+  }
+
   @keyframes stone-in {
     from { transform: scale(0.68); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
@@ -706,28 +758,51 @@
   .segmented input:focus-visible + .seg { outline: 2px solid var(--amber-soft); outline-offset: 2px; }
   .segmented input:disabled + .seg { opacity: 0.45; cursor: not-allowed; }
 
-  .tips { font-size: 13px; color: var(--muted); }
-  .tips h2 {
+  .practice-card { font-size: 13px; color: var(--muted); }
+  .practice-card h2 {
+    margin-bottom: 8px;
     font-size: 11px;
     font-weight: 650;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--dim);
-    margin-bottom: 8px;
   }
-  .tips ul { margin: 0; padding-left: 16px; display: grid; gap: 5px; }
-  .tips li::marker { color: var(--amber); }
-  .tips .kbd-hint { margin-top: 10px; color: var(--dim); font-size: 12px; }
-  kbd {
-    display: inline-block;
-    padding: 1px 5px;
-    border-radius: 5px;
+  .coach-toggle { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--text); font-size: 13px; cursor: pointer; }
+  .coach-toggle input { width: 16px; height: 16px; accent-color: var(--amber); }
+  .coach-note { min-height: 34px; margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .coach-review { margin-top: 10px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: rgba(0, 0, 0, 0.2); }
+  .coach-review[hidden], #coachReviewDetails[hidden] { display: none; }
+  .coach-review p { margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+  .coach-review .practice-actions { margin-top: 8px; }
+  .coach-review .btn { min-height: 38px; padding: 8px 10px; font-size: 12px; }
+  .scenario-label { display: block; margin-top: 14px; color: var(--dim); font-size: 11px; }
+  .scenario-select {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 8px 10px;
     border: 1px solid var(--line-strong);
-    border-bottom-width: 2px;
-    background: rgba(255, 240, 214, 0.06);
-    font-family: inherit;
-    font-size: 0.9em;
+    border-radius: 10px;
+    background: #191510;
+    color: var(--text);
+    font: inherit;
   }
+  .scenario-goal, .scenario-result, .practice-hint-copy { margin-top: 10px; font-size: 12px; }
+  .scenario-goal, .practice-hint-copy { color: var(--muted); }
+  .scenario-result { min-height: 18px; color: var(--dim); }
+  .scenario-result.success { color: var(--amber-soft); }
+  .scenario-result.failure { color: var(--red); }
+  .practice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .practice-actions .btn { flex: 1; }
+  .hint-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .hint-panel[hidden], #hintCancelBtn[hidden], #scenarioRetryBtn[hidden], #scenarioExitBtn[hidden] { display: none; }
+  .hint-status { color: var(--dim); font-size: 12px; }
+  .hint-list { display: grid; gap: 6px; margin: 10px 0 0; padding-left: 24px; }
+  .hint-list[hidden] { display: none; }
+  .hint-list li { padding-left: 3px; color: var(--text); font-size: 12px; }
+  .hint-list li::marker { color: var(--amber-soft); font-weight: 700; }
+  .tactical-status { margin-top: 10px; color: var(--dim); font-size: 12px; }
+  .tactical-status[hidden] { display: none; }
 
   .foot {
     display: flex;
@@ -998,15 +1073,44 @@
           </fieldset>
         </section>
 
-        <section class="card tips" aria-label="Quick rules">
-          <h2>Quick rules</h2>
-          <ul>
-            <li>Stones go on empty intersections and never move.</li>
-            <li>Surround an enemy group's last empty point to capture it.</li>
-            <li>Two passes in a row end the game and the board is scored.</li>
-          </ul>
-          <p class="kbd-hint">Keyboard: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> then <kbd>Enter</kbd> to place.</p>
+        <section class="card practice-card" aria-labelledby="practiceTitle">
+          <h2 id="practiceTitle">Practice</h2>
+          <p class="practice-hint-copy">Show up to three candidate moves. The game does not change.</p>
+          <div class="practice-actions">
+            <button type="button" class="btn" id="hintBtn" aria-keyshortcuts="H" aria-pressed="false" aria-controls="hintPanel" disabled>Hint</button>
+            <button type="button" class="btn ghost" id="tacticalBtn" aria-keyshortcuts="T" aria-pressed="false" disabled>Tactical Vision</button>
+            <button type="button" class="btn ghost" id="hintCancelBtn" hidden>Cancel</button>
+          </div>
+          <p class="tactical-status" id="tacticalStatus" hidden>Numbers show the liberties of each outlined group.</p>
+          <div class="hint-panel" id="hintPanel" hidden>
+            <p class="hint-status" id="hintStatus"></p>
+            <ol class="hint-list" id="hintList" hidden></ol>
+          </div>
+          <label class="coach-toggle">
+            <input type="checkbox" id="coachToggle">
+            <span>Move-review coach</span>
+          </label>
+          <p class="coach-note" id="coachNote">Coach off. Turn it on to review your moves.</p>
+          <div class="coach-review" id="coachReview" hidden>
+            <p id="coachReviewSummary"></p>
+            <p id="coachReviewDetails" hidden></p>
+            <div class="practice-actions">
+              <button type="button" class="btn ghost" id="coachDetailsBtn" aria-expanded="false">Review move</button>
+              <button type="button" class="btn" id="coachUndoBtn">Undo and show best move</button>
+              <button type="button" class="btn ghost" id="coachDismissBtn">Dismiss</button>
+            </div>
+          </div>
+          <label class="scenario-label" for="scenarioSelect">Scenario</label>
+          <select class="scenario-select" id="scenarioSelect" disabled></select>
+          <div class="practice-actions scenario-actions">
+            <button type="button" class="btn" id="scenarioLoadBtn" disabled>Load</button>
+            <button type="button" class="btn" id="scenarioRetryBtn" hidden>Retry</button>
+            <button type="button" class="btn ghost" id="scenarioExitBtn" hidden>Exit</button>
+          </div>
+          <p class="scenario-goal" id="scenarioGoal">Choose a position and select Load.</p>
+          <p class="scenario-result" id="scenarioResult" aria-live="polite"></p>
         </section>
+
       </aside>
     </main>
 
@@ -1041,16 +1145,21 @@
         <div><dt>Enter / Space</dt><dd>Place a stone</dd></div>
         <div><dt>P</dt><dd>Pass</dd></div>
         <div><dt>U</dt><dd>Undo</dd></div>
+        <div><dt>H</dt><dd>Show or hide a hint</dd></div>
+        <div><dt>T</dt><dd>Show or hide low-liberty groups</dd></div>
         <div><dt>N</dt><dd>New game</dd></div>
         <div><dt>M</dt><dd>Mute sound</dd></div>
         <div><dt>?</dt><dd>Open these rules</dd></div>
       </dl>
-      <p class="fine">Your opponent is a Monte Carlo engine running locally in this page. Nothing is sent over the network.</p>
+      <p class="fine">Hints and coach reviews are engine estimates, not certain results. Tactical Vision marks groups with one or two liberties. Your opponent is a Monte Carlo engine running locally in this page. Nothing is sent over the network.</p>
     </div>
   </dialog>
 
   <div class="sr-only" id="announce" aria-live="polite" aria-atomic="true"></div>
 
+<script>
+__PRACTICE_JS__
+</script>
 <script>
 (function () {
   'use strict';
@@ -1074,6 +1183,10 @@
 
   // Main-thread fallback: a long synchronous search would freeze the page.
   var MAIN_FALLBACK_SIMS = 600;
+  var HINT_SIMULATIONS = 1800;
+  var COACH_SIMULATIONS = 1800;
+  var COACH_THRESHOLD = 1000;
+  var PRACTICE_SCENARIOS = __SCENARIOS_JSON__;
 
   // The build step replaces this single token with a base64 Wasm payload.
   var WASM_BASE64 = `__WASM_BASE64__`;
@@ -1149,10 +1262,29 @@
   function engineOpsFactory(wasm) {
     'use strict';
 
+    function hex32(value) {
+      var text = (value >>> 0).toString(16);
+      return '00000000'.slice(text.length) + text;
+    }
+
+    function hashString(lo, hi) {
+      return hex32(hi) + hex32(lo);
+    }
+
     function boardArray() {
       var mem = wasm.memory;
       if (!mem) throw new Error('Engine memory is not exported');
       var ptr = wasm.go_board_ptr() >>> 0;
+      var view = new Uint8Array(mem.buffer, ptr, 81);
+      var out = new Array(81);
+      for (var i = 0; i < 81; i++) out[i] = view[i];
+      return out;
+    }
+
+    function libertiesArray() {
+      var mem = wasm.memory;
+      if (!mem) throw new Error('Engine memory is not exported');
+      var ptr = wasm.go_liberties_ptr() >>> 0;
       var view = new Uint8Array(mem.buffer, ptr, 81);
       var out = new Array(81);
       for (var i = 0; i < 81; i++) out[i] = view[i];
@@ -1171,6 +1303,8 @@
       var over = wasm.go_game_over() | 0;
       return {
         board: boardArray(),
+        liberties: libertiesArray(),
+        positionHash: hashString(wasm.go_position_hash_lo(), wasm.go_position_hash_hi()),
         turn: wasm.go_turn() | 0,
         lastMove: wasm.go_last_move() | 0,
         moveNumber: wasm.go_move_number() | 0,
@@ -1183,10 +1317,37 @@
       };
     }
 
+    function analysisReport() {
+      if (wasm.go_analysis_move_number() < 0) return null;
+      var count = wasm.go_analysis_child_count() | 0;
+      var children = [];
+      for (var i = 0; i < count; i++) {
+        children.push({
+          move: wasm.go_analysis_child_move(i) | 0,
+          visits: wasm.go_analysis_child_visits(i) >>> 0,
+          winRate: wasm.go_analysis_child_win_rate_x10000(i) | 0
+        });
+      }
+      return {
+        positionHash: hashString(wasm.go_analysis_position_hash_lo(), wasm.go_analysis_position_hash_hi()),
+        moveNumber: wasm.go_analysis_move_number() | 0,
+        turn: wasm.go_analysis_turn() | 0,
+        simulations: wasm.go_analysis_simulations() >>> 0,
+        bestMove: wasm.go_analysis_best_move() | 0,
+        rootVisits: wasm.go_analysis_root_visits() >>> 0,
+        rootWinRate: wasm.go_analysis_root_win_rate_x10000() | 0,
+        children: children
+      };
+    }
+
     return {
       reset: function (seed) { wasm.go_reset(seed >>> 0); },
       play: function (mv) { return wasm.go_play(mv | 0) | 0; },
       genmove: function (sims, seed) { return wasm.go_genmove(sims >>> 0, seed >>> 0) | 0; },
+      analyze: function (sims, seed) {
+        var status = wasm.go_analyze(sims >>> 0, seed >>> 0) | 0;
+        return { status: status, report: status === 1 ? analysisReport() : null };
+      },
       state: function () { return snapshot(); },
       version: function () { return wasm.go_version() | 0; }
     };
@@ -1245,6 +1406,9 @@
             break;
           case 'genmove':
             result = { move: ops.genmove(args[0] >>> 0, args[1] >>> 0), snapshot: ops.state() };
+            break;
+          case 'analyze':
+            result = ops.analyze(args[0] >>> 0, args[1] >>> 0);
             break;
           case 'state':
             result = ops.state();
@@ -1476,7 +1640,7 @@
     var ops = this.ops;
     if (!ops) throw abortError('Engine is not running');
     args = args || [];
-    if (method === 'genmove') await sleep(40); // let the UI paint "thinking"
+    if (method === 'genmove' || method === 'analyze') await sleep(40); // let the UI paint
 
     switch (method) {
       case 'reset':
@@ -1486,6 +1650,8 @@
         return { result: ops.play(args[0] | 0), snapshot: ops.state() };
       case 'genmove':
         return { move: ops.genmove(args[0] >>> 0, args[1] >>> 0), snapshot: ops.state() };
+      case 'analyze':
+        return ops.analyze(args[0] >>> 0, args[1] >>> 0);
       case 'state':
         return ops.state();
       default:
@@ -1666,6 +1832,13 @@
     engineReady: false,
     blocked: '',
     moves: [],
+    scenario: null,
+    setupMoves: [],
+    initialTurn: 1,
+    scenarioStart: null,
+    scenarioResult: '',
+    normalHumanColor: 1,
+    normalDifficulty: 1,
     snap: null,
     humanColor: 1,
     difficulty: 1,
@@ -1676,11 +1849,25 @@
     gen: 0,
     cursor: 40,
     hover: -1,
-    muted: false
+    muted: false,
+    practice: {
+      hintPending: false,
+      hintReport: null,
+      hintRequest: null,
+      hintVisible: false,
+      hintError: '',
+      hintSimulations: 0,
+      hintFocusMove: null,
+      analysisPurpose: 'hint',
+      coachEnabled: false,
+      coachStatus: '',
+      coachReview: null,
+      tacticalVision: false
+    }
   };
 
   var engine = new Engine();
-  var refs = { points: [], ghosts: [] };
+  var refs = { points: [], ghosts: [], hints: [], libertyMarkers: [] };
   var announceTimer = null;
   var announceText = '';
 
@@ -1719,6 +1906,27 @@
     refs.diffChip = $('diffChip');
     refs.versionTag = $('versionTag');
     refs.modeTag = $('modeTag');
+    refs.hintBtn = $('hintBtn');
+    refs.hintCancelBtn = $('hintCancelBtn');
+    refs.hintPanel = $('hintPanel');
+    refs.hintStatus = $('hintStatus');
+    refs.hintList = $('hintList');
+    refs.tacticalBtn = $('tacticalBtn');
+    refs.tacticalStatus = $('tacticalStatus');
+    refs.scenarioSelect = $('scenarioSelect');
+    refs.scenarioLoadBtn = $('scenarioLoadBtn');
+    refs.scenarioRetryBtn = $('scenarioRetryBtn');
+    refs.scenarioExitBtn = $('scenarioExitBtn');
+    refs.scenarioGoal = $('scenarioGoal');
+    refs.scenarioResult = $('scenarioResult');
+    refs.coachToggle = $('coachToggle');
+    refs.coachNote = $('coachNote');
+    refs.coachReview = $('coachReview');
+    refs.coachReviewSummary = $('coachReviewSummary');
+    refs.coachReviewDetails = $('coachReviewDetails');
+    refs.coachDetailsBtn = $('coachDetailsBtn');
+    refs.coachUndoBtn = $('coachUndoBtn');
+    refs.coachDismissBtn = $('coachDismissBtn');
     refs.announce = $('announce');
   }
 
@@ -1793,6 +2001,8 @@
     var frag = document.createDocumentFragment();
     refs.points = [];
     refs.ghosts = [];
+    refs.hints = [];
+    refs.libertyMarkers = [];
 
     for (var i = 0; i < N; i++) {
       var row = Math.floor(i / SIZE);
@@ -1811,13 +2021,23 @@
       ghost.className = 'ghost';
       var marker = document.createElement('span');
       marker.className = 'marker';
+      var hint = document.createElement('span');
+      hint.className = 'hint-marker';
+      hint.setAttribute('aria-hidden', 'true');
+      var liberty = document.createElement('span');
+      liberty.className = 'liberty-marker';
+      liberty.setAttribute('aria-hidden', 'true');
 
       btn.appendChild(stone);
       btn.appendChild(ghost);
       btn.appendChild(marker);
+      btn.appendChild(hint);
+      btn.appendChild(liberty);
 
       refs.points.push(btn);
       refs.ghosts.push(ghost);
+      refs.hints.push(hint);
+      refs.libertyMarkers.push(liberty);
       frag.appendChild(btn);
     }
     refs.board.appendChild(frag);
@@ -1855,7 +2075,7 @@
   function updateGhost() {
     var s = state.snap;
     var show = !!(s && !s.over && !state.thinking && !state.busy && !state.blocked &&
-      s.turn === state.humanColor && s.legal);
+      !state.practice.hintPending && s.turn === state.humanColor && s.legal);
     var ghostColor = state.humanColor === 1 ? 'black' : 'white';
 
     for (var i = 0; i < N; i++) {
@@ -1880,6 +2100,7 @@
     var s = state.snap;
     var human = state.humanColor;
     var last = s ? s.lastMove | 0 : -1;
+    var hints = currentHintCandidates();
 
     /* stones, last-move marker, labels */
     for (var i = 0; i < N; i++) {
@@ -1887,14 +2108,30 @@
       var v = s && s.board ? s.board[i] | 0 : 0;
       var isBlack = v === 1;
       var isWhite = v === 2;
+      var liberty = state.practice.tacticalVision && s && s.liberties ?
+        Practice.tacticalLiberty(s.liberties[i], isBlack || isWhite) : 0;
 
       if (el.classList.contains('black') !== isBlack) el.classList.toggle('black', isBlack);
       if (el.classList.contains('white') !== isWhite) el.classList.toggle('white', isWhite);
       el.classList.toggle('last', (isBlack || isWhite) && i === last);
+      el.classList.toggle('libs-1', liberty === 1);
+      el.classList.toggle('libs-2', liberty === 2);
+      var libertyMarker = refs.libertyMarkers[i];
+      var libertyClass = 'liberty-marker' + (liberty ? ' on' : '');
+      if (libertyMarker.className !== libertyClass) libertyMarker.className = libertyClass;
+      var libertyText = liberty ? String(liberty) : '';
+      if (libertyMarker.textContent !== libertyText) libertyMarker.textContent = libertyText;
 
       var label = coordName(i) + ', ' +
         (isBlack ? 'black stone' : isWhite ? 'white stone' : 'empty') +
         (i === last && (isBlack || isWhite) ? ', last move' : '');
+      for (var h = 0; h < hints.length; h++) {
+        if (hints[h].move === i) {
+          label += ', hint rank ' + (h + 1) + ', engine estimate ' +
+            Practice.formatWinRate(hints[h].winRate);
+        }
+      }
+      if (liberty) label += ', ' + Practice.libertyLabel(liberty);
       if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
     }
 
@@ -1906,7 +2143,8 @@
     var over = !!(s && s.over);
     var winner = s ? s.winner | 0 : 0;
     var stoneColor = over && (winner === 1 || winner === 2) ? winner : turn;
-    refs.turnStone.className = 'turn-stone ' + (stoneColor === 1 ? 'black' : 'white') + (state.thinking ? ' thinking' : '');
+    refs.turnStone.className = 'turn-stone ' + (stoneColor === 1 ? 'black' : 'white') +
+      (state.thinking || state.practice.hintPending ? ' thinking' : '');
     refs.turnLabel.textContent = over ? 'Result' : 'Turn';
     refs.turnSide.textContent = over ? (winner === 1 ? 'Black' : winner === 2 ? 'White' : 'Even') : (turn === 1 ? 'Black' : 'White');
 
@@ -1917,9 +2155,18 @@
       line = 'Engine unavailable';
     } else if (!state.engineReady) {
       line = 'Loading engine…';
+    } else if (state.scenarioResult) {
+      line = state.scenarioResult === 'success' ? 'Scenario complete' : 'Scenario failed';
     } else if (over) {
       var info = resultInfo();
       line = info ? info.short : 'Game over';
+    } else if (state.practice.hintPending) {
+      var coachSearch = state.practice.analysisPurpose === 'coach' ||
+        state.practice.analysisPurpose === 'coachPost';
+      line = state.searchStuck ? (coachSearch ? 'Coach search timed out' : 'Hint search timed out') :
+        state.practice.analysisPurpose === 'coachPost' ? 'Coach is evaluating your move' :
+        (coachSearch ? 'Coach is analyzing' : 'Analyzing candidate moves');
+      thinking = !state.searchStuck;
     } else if (state.thinking) {
       line = 'Computer is thinking';
       thinking = true;
@@ -1947,18 +2194,24 @@
     /* chips */
     refs.youChip.innerHTML = '<i class="dot ' + (human === 1 ? 'black' : 'white') + '" aria-hidden="true"></i> You are ' +
       (human === 1 ? 'Black' : 'White');
-    refs.diffChip.textContent = DIFFICULTY[state.difficulty].label;
+    refs.diffChip.textContent = state.scenario ?
+      'Scenario · ' + state.scenario.simulations + ' sims' : DIFFICULTY[state.difficulty].label;
 
     /* buttons */
-    var humanTurn = !!(s && !s.over && s.turn === human);
+    var humanTurn = !!(s && !s.over && s.turn === human && !state.scenarioResult);
+    renderHints(hints, humanTurn);
+    renderTactical();
+    renderScenario();
+    renderCoach();
     refs.newBtn.disabled = !state.engineReady;
-    refs.passBtn.disabled = !(state.engineReady && humanTurn && !state.thinking && !state.busy);
+    refs.passBtn.disabled = !(state.engineReady && humanTurn && !state.thinking &&
+      !state.busy && !state.practice.hintPending);
     var undoL = undoLength(state.moves.length);
     refs.undoBtn.disabled = !(state.engineReady && !state.busy && undoL >= 0 && undoL < state.moves.length);
 
     var radios = document.querySelectorAll('input[name="difficulty"], input[name="color"]');
     for (var r = 0; r < radios.length; r++) {
-      radios[r].disabled = !state.engineReady;
+      radios[r].disabled = !state.engineReady || !!state.scenario;
       radios[r].checked = radios[r].name === 'color'
         ? Number(radios[r].value) === state.humanColor
         : Number(radios[r].value) === state.difficulty;
@@ -1972,8 +2225,8 @@
         if (refs.resultSub.textContent !== info2.sub) refs.resultSub.textContent = info2.sub;
       }
     }
-    refs.result.hidden = !(over && !state.dismissed);
-    refs.showResultBtn.hidden = !(over && state.dismissed);
+    refs.result.hidden = !(over && !state.dismissed && !state.scenario);
+    refs.showResultBtn.hidden = !(over && state.dismissed && !state.scenario);
 
     if (state.muted !== refs.soundBtn.classList.contains('muted')) {
       refs.soundBtn.classList.toggle('muted', state.muted);
@@ -1996,12 +2249,651 @@
     }, 40);
   }
 
+  function buildScenarioPicker() {
+    refs.scenarioSelect.textContent = '';
+    for (var i = 0; i < PRACTICE_SCENARIOS.length; i++) {
+      var option = document.createElement('option');
+      option.value = PRACTICE_SCENARIOS[i].id;
+      option.textContent = PRACTICE_SCENARIOS[i].title;
+      refs.scenarioSelect.appendChild(option);
+    }
+  }
+
+  function renderScenario() {
+    var scenario = state.scenario;
+    var result = state.scenarioResult;
+    refs.scenarioGoal.textContent = scenario ? scenario.instructions :
+      'Choose a position and select Load.';
+    refs.scenarioResult.textContent = result === 'success' ? 'Scenario complete.' :
+      result === 'failure' ? 'Scenario failed. Retry or undo.' : '';
+    refs.scenarioResult.className = 'scenario-result' + (result ? ' ' + result : '');
+    refs.scenarioRetryBtn.hidden = !scenario;
+    refs.scenarioExitBtn.hidden = !scenario;
+    refs.scenarioSelect.disabled = !state.engineReady || state.busy;
+    refs.scenarioLoadBtn.disabled = !state.engineReady || state.busy;
+    refs.scenarioRetryBtn.disabled = !state.engineReady || state.busy;
+    refs.scenarioExitBtn.disabled = !state.engineReady || state.busy;
+    if (scenario) refs.scenarioSelect.value = scenario.id;
+  }
+
+  function updateScenarioGoal() {
+    if (!state.scenario || state.scenarioResult || !state.snap || !state.scenarioStart) return false;
+    var humanMoves = Practice.countHumanMoves(state.moves, state.initialTurn, state.humanColor);
+    var result = Practice.evaluateScenario(
+      state.scenario.goal, state.snap, state.scenarioStart, humanMoves);
+    if (!result) return false;
+    state.scenarioResult = result;
+    var text = result === 'success' ? 'Scenario complete.' : 'Scenario failed. Retry or undo.';
+    setStatusSub(text);
+    announce(text);
+    sfx.end();
+    return true;
+  }
+
+  async function loadScenario(id) {
+    if (!state.engineReady) return;
+    var scenario = null;
+    for (var i = 0; i < PRACTICE_SCENARIOS.length; i++) {
+      if (PRACTICE_SCENARIOS[i].id === id) scenario = PRACTICE_SCENARIOS[i];
+    }
+    if (!scenario) return;
+    if (mainSearchPending()) {
+      refuseDuringMainSearch('load a scenario');
+      return;
+    }
+    var initialTurn = Practice.turnAt(scenario.setupMoves.length, 1);
+    if (initialTurn !== scenario.humanColor) {
+      setStatusSub('The scenario setup does not end with the human player to move.');
+      announce('The scenario setup is invalid.');
+      return;
+    }
+
+    var g = ++state.gen;
+    var cancelSearch = state.thinking || state.searchStuck || state.practice.hintPending;
+    if (!state.scenario) {
+      state.normalHumanColor = state.humanColor;
+      state.normalDifficulty = state.difficulty;
+    }
+    state.scenario = scenario;
+    state.setupMoves = scenario.setupMoves.slice();
+    state.initialTurn = initialTurn;
+    state.humanColor = scenario.humanColor;
+    state.scenarioStart = null;
+    state.scenarioResult = '';
+    state.moves = [];
+    clearPractice();
+    state.practice.coachStatus = state.practice.coachEnabled ? coachDefaultStatus() : '';
+    state.searchStuck = false;
+    state.thinking = false;
+    state.busy = true;
+    state.dismissed = false;
+    state.hover = -1;
+    setStatusSub('Loading scenario…');
+    render();
+
+    try {
+      await rebuild(g, [], cancelSearch);
+    } catch (err) {
+      if (g !== state.gen) return;
+      state.busy = false;
+      reportFailure(err);
+      render();
+      return;
+    }
+    if (g !== state.gen) return;
+
+    state.scenarioStart = state.snap;
+    state.busy = false;
+    setStatusSub(scenario.instructions);
+    announce('Scenario loaded. ' + scenario.instructions);
+    render();
+    maybeCoach(g);
+  }
+
+  function retryScenario() {
+    if (state.scenario) loadScenario(state.scenario.id);
+  }
+
+  function exitScenario() {
+    if (state.scenario) newGame();
+  }
+
+  function renderTactical() {
+    var enabled = state.practice.tacticalVision;
+    refs.tacticalBtn.disabled = !state.engineReady || !state.snap;
+    refs.tacticalBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    refs.tacticalBtn.title = (enabled ? 'Hide' : 'Show') + ' low-liberty groups (T)';
+    refs.tacticalStatus.hidden = !enabled;
+  }
+
+  function toggleTactical() {
+    if (!state.engineReady || !state.snap) return;
+    state.practice.tacticalVision = !state.practice.tacticalVision;
+    var text = state.practice.tacticalVision ?
+      'Tactical Vision on. Numbers show group liberties.' : 'Tactical Vision off.';
+    setStatusSub(text);
+    announce(text);
+    render();
+  }
+
+  function clearPractice(preserveCoachReview) {
+    state.practice.hintPending = false;
+    state.practice.hintReport = null;
+    state.practice.hintRequest = null;
+    state.practice.hintVisible = false;
+    state.practice.hintError = '';
+    state.practice.hintSimulations = 0;
+    state.practice.hintFocusMove = null;
+    state.practice.analysisPurpose = 'hint';
+    if (!preserveCoachReview) state.practice.coachReview = null;
+  }
+
+  function hintSimulationCount() {
+    return engine.mode === 'worker' ? HINT_SIMULATIONS :
+      Math.min(HINT_SIMULATIONS, MAIN_FALLBACK_SIMS);
+  }
+
+  function currentHintCandidates() {
+    var practice = state.practice;
+    var snap = state.snap;
+    if (!practice.hintVisible || !practice.hintReport || !snap || snap.over) return [];
+    if (snap.turn !== state.humanColor) return [];
+    if (!Practice.reportMatchesSnapshot(practice.hintReport, snap)) return [];
+    return Practice.hintCandidates(practice.hintReport, 3, practice.hintFocusMove);
+  }
+
+  function renderHints(hints, humanTurn) {
+    var practice = state.practice;
+    var i;
+    for (i = 0; i < refs.hints.length; i++) {
+      refs.hints[i].className = 'hint-marker';
+      refs.hints[i].textContent = '';
+    }
+    for (i = 0; i < hints.length; i++) {
+      var move = Number(hints[i].move);
+      if (move === PASS || move < 0 || move >= N) continue;
+      refs.hints[move].className = 'hint-marker on rank-' + (i + 1);
+      refs.hints[move].textContent = String(i + 1);
+    }
+
+    refs.hintList.textContent = '';
+    for (i = 0; i < hints.length; i++) {
+      var item = document.createElement('li');
+      item.textContent = coordName(Number(hints[i].move)) + ' · ' +
+        Practice.formatWinRate(hints[i].winRate) + ' estimate · ' +
+        String(Number(hints[i].visits)) + ' visits';
+      refs.hintList.appendChild(item);
+    }
+
+    var showPanel = practice.hintPending || practice.hintVisible || !!practice.hintError;
+    refs.hintPanel.hidden = !showPanel;
+    refs.hintList.hidden = hints.length === 0;
+
+    var status = '';
+    if (practice.hintPending) {
+      status = state.searchStuck && practice.hintError ? practice.hintError :
+        practice.analysisPurpose === 'coachPost' ? 'Coach is evaluating your move…' :
+        practice.analysisPurpose === 'coach' ? 'Coach is analyzing your position…' :
+        'Analyzing up to three candidate moves…';
+    } else if (practice.hintError) {
+      status = practice.hintError;
+    } else if (practice.hintVisible) {
+      if (!hints.length) {
+        status = 'Not enough search data for a hint.';
+      } else {
+        status = 'Engine estimates, not certain results.';
+        if (hints.length < 3) {
+          status += ' Only ' + hints.length + ' candidate' + (hints.length === 1 ? '' : 's') +
+            ' had enough data.';
+        }
+      }
+    }
+    refs.hintStatus.textContent = status;
+
+    var canHint = !!(state.engineReady && humanTurn && !state.thinking &&
+      !state.busy && !practice.hintPending);
+    refs.hintBtn.disabled = !canHint;
+    refs.hintBtn.textContent = practice.hintVisible ? 'Hide hint' : 'Hint';
+    refs.hintBtn.setAttribute('aria-pressed', practice.hintVisible ? 'true' : 'false');
+    refs.hintBtn.title = (practice.hintVisible ? 'Hide candidate moves' : 'Show candidate moves') + ' (H)';
+    refs.hintCancelBtn.hidden = !practice.hintPending;
+    refs.hintCancelBtn.disabled = engine.mode !== 'worker';
+  }
+
+  function announceHint() {
+    var hints = currentHintCandidates();
+    if (!hints.length) {
+      var empty = 'Not enough search data for a hint.';
+      setStatusSub(empty);
+      announce(empty);
+      return;
+    }
+    var best = hints[0];
+    var text = 'Best hint: ' + coordName(Number(best.move)) + ', ' +
+      Practice.formatWinRate(best.winRate) + ' engine estimate.';
+    setStatusSub(text);
+    announce(text);
+  }
+
+  function hintRequestIsCurrent(request) {
+    return state.practice.hintRequest === request &&
+      Practice.requestIsCurrent(request, state.gen, state.snap);
+  }
+
+  function maybeCoach(g) {
+    var practice = state.practice;
+    var snap = state.snap;
+    if (g !== state.gen || !practice.coachEnabled || engine.mode !== 'worker' || practice.coachReview) return;
+    if (state.scenario || !snap || snap.over || snap.turn !== state.humanColor || state.scenarioResult) return;
+    if (state.thinking || state.busy || practice.hintPending) return;
+    if (practice.hintReport && practice.hintSimulations === COACH_SIMULATIONS &&
+        Practice.reportMatchesSnapshot(practice.hintReport, snap)) return;
+    toggleHint('coach');
+  }
+
+  function coachNoReviewStatus() {
+    return 'Last move: no review. The drop was below ' + (COACH_THRESHOLD / 100) +
+      ' points or the search data was insufficient.';
+  }
+
+  async function evaluateCoachMove(context) {
+    var practice = state.practice;
+    if (!context) return true;
+    if (!practice.coachEnabled || context.gen !== state.gen || state.scenario) return true;
+    var options = {
+      threshold: COACH_THRESHOLD,
+      minVisits: Practice.coachMinimumVisits(context.report)
+    };
+    if (state.snap.over) {
+      context.postEvaluation = Practice.reviewFinishedMove(
+        context.report, context.chosenMove, state.snap, state.humanColor, options);
+      if (!context.postEvaluation) practice.coachStatus = coachNoReviewStatus();
+      return true;
+    }
+
+    var request = Practice.createRequest(state.gen, state.snap);
+    practice.hintRequest = request;
+    practice.hintPending = true;
+    practice.hintReport = null;
+    practice.hintVisible = false;
+    practice.hintFocusMove = null;
+    practice.hintError = '';
+    practice.hintSimulations = COACH_SIMULATIONS;
+    practice.analysisPurpose = 'coachPost';
+    practice.coachStatus = 'Coach is evaluating your move…';
+    setStatusSub(practice.coachStatus);
+    render();
+    await nextPaint();
+    if (!hintRequestIsCurrent(request)) return false;
+
+    var res;
+    try {
+      res = await engine.call('analyze', [COACH_SIMULATIONS, randomSeed()], 120000);
+    } catch (err) {
+      if (!hintRequestIsCurrent(request)) return false;
+      if (err.timeout) {
+        state.searchStuck = true;
+        context.error = 'Coach evaluation timed out.';
+        practice.coachStatus = 'Coach evaluation timed out. Cancel the search or start a new game.';
+        practice.hintError = practice.coachStatus;
+        setStatusSub(practice.coachStatus);
+        announce(practice.coachStatus);
+        render();
+        return false;
+      }
+      practice.hintPending = false;
+      practice.hintRequest = null;
+      context.error = 'Coach evaluation stopped.';
+      practice.coachStatus = 'Coach could not evaluate that move. The computer will continue.';
+      practice.hintError = practice.coachStatus;
+      setStatusSub(practice.coachStatus);
+      announce(practice.coachStatus);
+      render();
+      return true;
+    }
+    if (!hintRequestIsCurrent(request)) return false;
+
+    practice.hintPending = false;
+    practice.hintRequest = null;
+    state.searchStuck = false;
+    if (!res || res.status !== 1 || !res.report ||
+        !Practice.reportMatchesSnapshot(res.report, state.snap)) {
+      context.error = 'Coach evaluation failed.';
+      practice.coachStatus = 'Coach could not evaluate that move. The computer will continue.';
+      setStatusSub(practice.coachStatus);
+      announce(practice.coachStatus);
+      render();
+      return true;
+    }
+
+    practice.hintReport = res.report;
+    practice.hintSimulations = COACH_SIMULATIONS;
+    context.postReport = res.report;
+    context.postEvaluation = Practice.reviewMoveWithReply(
+      context.report, res.report, context.chosenMove, options);
+    practice.coachStatus = context.postEvaluation ?
+      'Move evaluated. Waiting for the computer reply.' : coachNoReviewStatus();
+    render();
+    return true;
+  }
+
+  function completeCoachReview(context) {
+    var practice = state.practice;
+    if (!context || !practice.coachEnabled || context.gen !== state.gen ||
+        state.scenario || state.scenarioResult || context.error) return;
+    if (context.scenarioId !== (state.scenario ? state.scenario.id : null)) return;
+    if (!state.snap.over && state.snap.turn !== state.humanColor) return;
+    var evaluation = context.postEvaluation;
+    if (!evaluation) {
+      practice.coachStatus = coachNoReviewStatus();
+      return;
+    }
+    practice.coachStatus = 'Review ready below. Inspect the estimates or undo and try the engine choice.';
+    practice.coachReview = {
+      report: evaluation.report,
+      chosenMove: evaluation.chosenMove,
+      chosenWinRate: evaluation.chosenWinRate,
+      chosenVisits: evaluation.chosenVisits,
+      bestMove: evaluation.bestMove,
+      bestWinRate: evaluation.bestWinRate,
+      bestVisits: evaluation.bestVisits,
+      drop: evaluation.drop,
+      finished: evaluation.finished,
+      gen: context.gen,
+      positionKey: context.positionKey,
+      movesBefore: context.movesBefore,
+      afterKey: Practice.positionKey(state.snap),
+      afterMoveCount: state.moves.length,
+      detailsVisible: false
+    };
+    setStatusSub('Move review available in the Practice panel.');
+    announce('Move review available. The engine prefers another move.');
+  }
+
+  function coachDefaultStatus() {
+    return 'Coach on. Play a move. Reviews need a ' + (COACH_THRESHOLD / 100) +
+      '-point drop and enough visits.';
+  }
+
+  function renderCoach() {
+    var practice = state.practice;
+    var review = practice.coachReview;
+    if (review && (review.gen !== state.gen || review.afterMoveCount !== state.moves.length ||
+        review.afterKey !== Practice.positionKey(state.snap))) {
+      practice.coachReview = null;
+      review = null;
+    }
+    refs.coachToggle.checked = practice.coachEnabled;
+    refs.coachToggle.disabled = !state.engineReady || engine.mode !== 'worker' || !!state.scenario;
+    if (!state.engineReady) {
+      refs.coachNote.textContent = 'Coach unavailable until the engine starts.';
+    } else if (engine.mode !== 'worker') {
+      refs.coachNote.textContent = 'Coach requires worker mode.';
+    } else if (state.scenario) {
+      refs.coachNote.textContent = 'Coach is paused during scenarios.';
+    } else if (!practice.coachEnabled) {
+      refs.coachNote.textContent = 'Coach off. Turn it on to review your moves.';
+    } else {
+      refs.coachNote.textContent = practice.coachStatus || coachDefaultStatus();
+    }
+    refs.coachReview.hidden = !review;
+    if (!review) return;
+
+    refs.coachReviewSummary.textContent = 'The engine prefers ' + coordName(review.bestMove) + '.';
+    if (review.finished) {
+      var result = review.chosenWinRate === 10000 ? 'a win' : review.chosenWinRate === 0 ? 'a loss' : 'a draw';
+      refs.coachReviewDetails.textContent = 'Your move ' + coordName(review.chosenMove) +
+        ' ended the game with ' + result + '. Engine choice ' + coordName(review.bestMove) + ' had a ' +
+        Practice.formatWinRate(review.bestWinRate) + ' estimate. The final result is exact.';
+    } else {
+      refs.coachReviewDetails.textContent = 'After your move ' + coordName(review.chosenMove) + ': ' +
+        Practice.formatWinRate(review.chosenWinRate) + ' in the follow-up search. Engine choice ' +
+        coordName(review.bestMove) + ': ' + Practice.formatWinRate(review.bestWinRate) + ' with ' +
+        review.bestVisits + ' visits. Estimated difference: ' + Math.round(review.drop / 100) +
+        ' percentage points. These are search estimates, not certain results.';
+    }
+    refs.coachReviewDetails.hidden = !review.detailsVisible;
+    refs.coachDetailsBtn.textContent = review.detailsVisible ? 'Hide review' : 'Review move';
+    refs.coachDetailsBtn.setAttribute('aria-expanded', review.detailsVisible ? 'true' : 'false');
+    refs.coachUndoBtn.disabled = state.busy || practice.hintPending;
+  }
+
+  function setCoachEnabled(enabled) {
+    if (state.scenario) { render(); return; }
+    if (enabled && engine.mode !== 'worker') {
+      render();
+      setStatusSub('Coach requires worker mode.');
+      announce('Coach requires worker mode.');
+      return;
+    }
+    state.practice.coachEnabled = enabled;
+    state.practice.coachStatus = enabled ? coachDefaultStatus() : '';
+    if (!enabled) {
+      state.practice.coachReview = null;
+      if (state.practice.hintPending && state.practice.analysisPurpose !== 'hint') {
+        cancelHint();
+        return;
+      }
+      setStatusSub('Move-review coach off.');
+      announce('Move-review coach off.');
+      render();
+      return;
+    }
+    setStatusSub('Move-review coach on.');
+    announce('Move-review coach on.');
+    render();
+    maybeCoach(state.gen);
+  }
+
+  function toggleCoachDetails() {
+    if (!state.practice.coachReview) return;
+    state.practice.coachReview.detailsVisible = !state.practice.coachReview.detailsVisible;
+    render();
+  }
+
+  function dismissCoachReview() {
+    if (!state.practice.coachReview) return;
+    state.practice.coachReview = null;
+    state.practice.coachStatus = 'Review dismissed. Play a move to continue.';
+    setStatusSub('Move review dismissed.');
+    announce('Move review dismissed.');
+    render();
+    maybeCoach(state.gen);
+  }
+
+  async function undoCoachReview() {
+    var review = state.practice.coachReview;
+    if (!review || review.gen !== state.gen || review.afterMoveCount !== state.moves.length ||
+        review.afterKey !== Practice.positionKey(state.snap)) return;
+    if (mainSearchPending()) {
+      refuseDuringMainSearch('undo the reviewed move');
+      return;
+    }
+
+    var g = ++state.gen;
+    var moves = review.movesBefore.slice();
+    var report = review.report;
+    var bestMove = review.bestMove;
+    var expectedKey = review.positionKey;
+    var cancelSearch = state.thinking || state.searchStuck || state.practice.hintPending;
+    clearPractice();
+    state.searchStuck = false;
+    state.thinking = false;
+    state.busy = true;
+    state.dismissed = false;
+    state.hover = -1;
+    state.scenarioResult = '';
+    setStatusSub('Restoring the reviewed position…');
+    render();
+
+    try {
+      await rebuild(g, moves, cancelSearch);
+      if (g !== state.gen) return;
+      if (Practice.positionKey(state.snap) !== expectedKey) {
+        throw new Error('The restored position did not match the reviewed position.');
+      }
+    } catch (err) {
+      if (g !== state.gen) return;
+      state.busy = false;
+      reportFailure(err);
+      render();
+      return;
+    }
+    if (g !== state.gen) return;
+
+    state.moves = moves;
+    state.practice.hintReport = report;
+    state.practice.hintSimulations = report.simulations;
+    state.practice.hintVisible = true;
+    state.practice.hintFocusMove = bestMove;
+    state.practice.coachStatus = 'Move taken back. The engine choice is shown on the board.';
+    state.busy = false;
+    setStatusSub('Move taken back. Best candidate shown.');
+    announce('Move taken back. Best candidate shown.');
+    render();
+    maybeAI(g);
+  }
+
+  async function toggleHint(purpose) {
+    var analysisPurpose = purpose || 'hint';
+    var snap = state.snap;
+    var practice = state.practice;
+    if (!state.engineReady || !snap || snap.over || state.scenarioResult || state.thinking || state.busy) return;
+    if (snap.turn !== state.humanColor || practice.hintPending) return;
+
+    if (analysisPurpose === 'hint' && practice.hintVisible) {
+      practice.hintVisible = false;
+      practice.hintError = '';
+      setStatusSub('Hint hidden. Your move.');
+      announce('Hint hidden.');
+      render();
+      return;
+    }
+
+    var simulations = analysisPurpose === 'coach' ? COACH_SIMULATIONS : hintSimulationCount();
+    if (practice.hintReport && practice.hintSimulations === simulations &&
+        Practice.reportMatchesSnapshot(practice.hintReport, snap)) {
+      practice.hintError = '';
+      if (analysisPurpose === 'hint') {
+        practice.hintVisible = true;
+        render();
+        announceHint();
+      } else {
+        render();
+      }
+      return;
+    }
+
+    if (mainSearchPending()) {
+      refuseDuringMainSearch(analysisPurpose === 'coach' ? 'start coach analysis' : 'request a hint');
+      return;
+    }
+
+    var request = Practice.createRequest(state.gen, snap);
+    practice.hintRequest = request;
+    practice.hintPending = true;
+    practice.hintReport = null;
+    practice.hintVisible = false;
+    practice.hintFocusMove = null;
+    practice.hintError = '';
+    practice.hintSimulations = simulations;
+    practice.analysisPurpose = analysisPurpose;
+    setStatusSub(analysisPurpose === 'coach' ? 'Coach is analyzing your position…' : 'Analyzing candidate moves…');
+    render();
+    if (analysisPurpose === 'hint') announce('Analyzing candidate moves.');
+    await nextPaint();
+    if (!hintRequestIsCurrent(request)) return;
+
+    var res;
+    try {
+      res = await engine.call('analyze', [simulations, randomSeed()], 120000);
+    } catch (err) {
+      if (!hintRequestIsCurrent(request)) return;
+      if (err.timeout) {
+        state.searchStuck = true;
+        if (analysisPurpose === 'coach') {
+          practice.coachStatus = 'Coach analysis timed out. Cancel the search or start a new game.';
+        }
+        practice.hintError = analysisPurpose === 'coach' ?
+          'The coach search took too long. Cancel or start a new game.' :
+          'The hint search took too long. Cancel or start a new game.';
+      } else {
+        practice.hintPending = false;
+        practice.hintRequest = null;
+        if (analysisPurpose === 'coach') {
+          practice.coachStatus = 'Coach analysis stopped. Try again or turn the coach off.';
+        }
+        practice.hintError = analysisPurpose === 'coach' ?
+          'The coach search stopped. Try again.' : 'The hint search stopped. Try again.';
+        if (!err.aborted && err.message) practice.hintError += ' ' + err.message;
+      }
+      setStatusSub(practice.hintError);
+      announce(practice.hintError);
+      render();
+      return;
+    }
+    if (!hintRequestIsCurrent(request)) return;
+
+    practice.hintPending = false;
+    practice.hintRequest = null;
+    state.searchStuck = false;
+    if (!res || res.status !== 1 || !res.report ||
+        !Practice.reportMatchesSnapshot(res.report, state.snap)) {
+      practice.hintError = 'The engine could not analyze this position. Try again.';
+      setStatusSub(practice.hintError);
+      announce(practice.hintError);
+      render();
+      return;
+    }
+
+    practice.hintReport = res.report;
+    practice.hintVisible = analysisPurpose === 'hint';
+    practice.hintError = '';
+    render();
+    if (analysisPurpose === 'hint') announceHint();
+    else setStatusSub('Coach ready. Your move.');
+  }
+
+  async function cancelHint() {
+    if (!state.practice.hintPending || engine.mode !== 'worker') return;
+    var purpose = state.practice.analysisPurpose;
+    var g = ++state.gen;
+    var moves = state.moves.slice();
+    clearPractice();
+    state.searchStuck = false;
+    state.thinking = false;
+    state.busy = true;
+    state.dismissed = false;
+    state.hover = -1;
+    setStatusSub(purpose === 'coach' ? 'Cancelling the coach search…' : 'Cancelling the hint search…');
+    render();
+
+    try {
+      await rebuild(g, moves, true);
+    } catch (err) {
+      if (g !== state.gen) return;
+      state.busy = false;
+      reportFailure(err);
+      render();
+      return;
+    }
+    if (g !== state.gen) return;
+
+    state.busy = false;
+    var text = purpose === 'coachPost' ? 'Coach evaluation cancelled.' :
+      purpose === 'coach' ? 'Coach search cancelled. Your move.' : 'Hint cancelled. Your move.';
+    setStatusSub(text);
+    announce(text);
+    render();
+    maybeAI(g);
+  }
+
   /* ============================================================
      Game actions
      ============================================================ */
 
   function turnOfLength(length) {
-    return length % 2 === 0 ? 1 : 2;
+    return Practice.turnAt(length, state.initialTurn);
   }
 
   // Length the history must be cut back to so the human is on move.
@@ -2012,19 +2904,21 @@
     return target;
   }
 
-  // The main-thread genmove runs as one synchronous Wasm call, so a reset that
-  // starts while it is pending would let the search mutate the fresh board.
+  // A main-thread search runs as one synchronous Wasm call. A reset during
+  // that call would let the search mutate the fresh board.
   function mainSearchPending() {
-    return engine.mode !== 'worker' && (state.thinking || state.searchStuck);
+    return engine.mode !== 'worker' &&
+      (state.thinking || state.searchStuck || state.practice.hintPending);
   }
 
   function refuseDuringMainSearch(action) {
-    var msg = 'The computer is still searching on the main thread. Wait for its move, then ' + action + '.';
+    var msg = 'The engine is still searching on the main thread. Wait for the search to finish, then ' + action + '.';
     setStatusSub(msg);
     announce(msg);
   }
 
   async function rebuild(g, moves, cancelSearch) {
+    var allMoves = state.setupMoves.concat(moves);
     // A fresh worker is the only reliable way to cancel an in-flight search.
     if (cancelSearch && engine.mode === 'worker') {
       await engine.hardReset();
@@ -2034,17 +2928,17 @@
     await engine.call('reset', [randomSeed()], 20000);
     if (g !== state.gen) return;
 
-    for (var i = 0; i < moves.length; i++) {
-      var res = await engine.call('play', [moves[i]], 20000);
+    for (var i = 0; i < allMoves.length; i++) {
+      var res = await engine.call('play', [allMoves[i]], 20000);
       if (g !== state.gen) return;
       if (res.result !== 1) {
-        throw new Error('The engine rejected ' + coordName(moves[i]) + ' while restoring the history.');
+        throw new Error('The engine rejected ' + coordName(allMoves[i]) + ' while restoring the history.');
       }
     }
 
     var snap = await engine.call('state', [], 20000);
     if (g !== state.gen) return;
-    if (!snap || (snap.moveNumber | 0) !== moves.length) {
+    if (!snap || (snap.moveNumber | 0) !== allMoves.length) {
       throw new Error('The engine board is out of sync with the move history.');
     }
     state.snap = snap;
@@ -2057,8 +2951,19 @@
       return;
     }
 
+    if (state.scenario) {
+      state.humanColor = state.normalHumanColor;
+      state.difficulty = state.normalDifficulty;
+    }
+    state.scenario = null;
+    state.setupMoves = [];
+    state.initialTurn = 1;
+    state.scenarioStart = null;
+    state.scenarioResult = '';
     var g = ++state.gen;
-    var cancelSearch = state.thinking || state.searchStuck;
+    var cancelSearch = state.thinking || state.searchStuck || state.practice.hintPending;
+    clearPractice();
+    state.practice.coachStatus = state.practice.coachEnabled ? coachDefaultStatus() : '';
     state.searchStuck = false;
     state.thinking = false;
     state.busy = true;
@@ -2089,12 +2994,26 @@
 
   async function playHuman(mv) {
     var s = state.snap;
-    if (!state.engineReady || !s || s.over) return;
-    if (state.thinking || state.busy) return;
+    if (!state.engineReady || !s || s.over || state.scenarioResult) return;
+    if (state.thinking || state.busy || state.practice.hintPending) return;
     if (s.turn !== state.humanColor) return;
 
     if (mv !== PASS) {
       if (!s.legal || s.legal[mv] !== 1) { illegal(mv); return; }
+    }
+
+    var coachContext = null;
+    if (!state.scenario && state.practice.coachEnabled && state.practice.hintReport &&
+        state.practice.hintSimulations === COACH_SIMULATIONS &&
+        Practice.reportMatchesSnapshot(state.practice.hintReport, s)) {
+      coachContext = {
+        gen: state.gen,
+        report: state.practice.hintReport,
+        positionKey: Practice.positionKey(s),
+        movesBefore: state.moves.slice(),
+        chosenMove: mv,
+        scenarioId: state.scenario ? state.scenario.id : null
+      };
     }
 
     var g = state.gen;
@@ -2117,12 +3036,21 @@
     state.busy = false;
 
     if (res.result === 1) {
+      clearPractice();
       state.moves.push(mv);
       state.snap = res.snapshot;
       reportMove('You', mv, prevTotal);
+      var scenarioDone = updateScenarioGoal();
+      var coachContinue = true;
+      if (!scenarioDone && coachContext) {
+        coachContinue = await evaluateCoachMove(coachContext);
+        if (g !== state.gen) return;
+      }
+      if (!scenarioDone && state.snap.over) completeCoachReview(coachContext);
       render();
+      if (!coachContinue || scenarioDone) return;
       if (state.snap.over) { finishGame(); return; }
-      maybeAI(g);
+      maybeAI(g, coachContext);
       return;
     }
 
@@ -2138,10 +3066,14 @@
     if (state.snap.over) finishGame();
   }
 
-  async function maybeAI(g) {
+  async function maybeAI(g, coachContext) {
     if (g !== state.gen) return;
     var s = state.snap;
-    if (!s || s.over || s.turn === state.humanColor) { render(); return; }
+    if (!s || s.over || s.turn === state.humanColor || state.scenarioResult) {
+      render();
+      maybeCoach(g);
+      return;
+    }
 
     state.thinking = true;
     var mainFallback = engine.mode !== 'worker';
@@ -2153,7 +3085,7 @@
     await nextPaint();
     if (g !== state.gen) return;
 
-    var sims = DIFFICULTY[state.difficulty].sims;
+    var sims = state.scenario ? state.scenario.simulations : DIFFICULTY[state.difficulty].sims;
     if (mainFallback && sims > MAIN_FALLBACK_SIMS) sims = MAIN_FALLBACK_SIMS;
     var res;
     try {
@@ -2176,6 +3108,7 @@
 
     state.thinking = false;
     state.searchStuck = false;
+    clearPractice();
     var prevTotal = capturesTotal(s);
     state.snap = res.snapshot;
 
@@ -2187,11 +3120,15 @@
       announce('The computer found no move to play.');
     }
 
+    var scenarioDone = updateScenarioGoal();
+    if (!scenarioDone) completeCoachReview(coachContext);
     render();
+    if (scenarioDone) return;
     if (state.snap.over) { finishGame(); return; }
     if (state.snap.turn !== state.humanColor) {
       setStatusSub('The computer did not complete its turn. Undo or start a new game.');
     }
+    maybeCoach(g);
   }
 
   function reportMove(who, mv, prevTotal) {
@@ -2239,6 +3176,12 @@
 
   function finishGame() {
     if (!state.snap || !state.snap.over) return;
+    clearPractice(true);
+    if (state.scenario) {
+      updateScenarioGoal();
+      render();
+      return;
+    }
     state.dismissed = false;
     var info = resultInfo();
     if (info) {
@@ -2262,7 +3205,8 @@
 
     var g = ++state.gen;
     var moves = state.moves.slice(0, target);
-    var cancelSearch = state.thinking || state.searchStuck;
+    var cancelSearch = state.thinking || state.searchStuck || state.practice.hintPending;
+    clearPractice();
     state.searchStuck = false;
     state.thinking = false;
     state.busy = true;
@@ -2282,6 +3226,7 @@
     if (g !== state.gen) return;
 
     state.moves = moves;
+    state.scenarioResult = '';
     state.busy = false;
     setStatusSub('Took back the last move.');
     announce('Last move taken back. Your move.');
@@ -2292,7 +3237,8 @@
   function doPass() {
     var s = state.snap;
     if (!state.engineReady || !s || s.over) return;
-    if (state.thinking || state.busy || s.turn !== state.humanColor) return;
+    if (state.thinking || state.busy || state.practice.hintPending || state.scenarioResult ||
+        s.turn !== state.humanColor) return;
     playHuman(PASS);
   }
 
@@ -2312,12 +3258,15 @@
     state.engineReady = false;
     state.thinking = false;
     state.busy = false;
+    state.searchStuck = false;
+    clearPractice();
     setStatusSub(state.blocked);
     announce('The Go engine could not start.');
     render();
   }
 
   function setHumanColor(value) {
+    if (state.scenario) { render(); return; }
     if (state.humanColor === value) return;
     if (mainSearchPending()) {
       refuseDuringMainSearch('change colors');
@@ -2329,6 +3278,7 @@
   }
 
   function setDifficulty(value) {
+    if (state.scenario) { render(); return; }
     if (state.difficulty === value) return;
     state.difficulty = value;
     setStatusSub('Difficulty set to ' + DIFFICULTY[value].label + '.');
@@ -2407,6 +3357,16 @@
     refs.newBtn.addEventListener('click', function () { newGame(); });
     refs.passBtn.addEventListener('click', function () { doPass(); });
     refs.undoBtn.addEventListener('click', function () { undo(); });
+    refs.hintBtn.addEventListener('click', function () { toggleHint(); });
+    refs.hintCancelBtn.addEventListener('click', function () { cancelHint(); });
+    refs.tacticalBtn.addEventListener('click', function () { toggleTactical(); });
+    refs.scenarioLoadBtn.addEventListener('click', function () { loadScenario(refs.scenarioSelect.value); });
+    refs.scenarioRetryBtn.addEventListener('click', retryScenario);
+    refs.scenarioExitBtn.addEventListener('click', exitScenario);
+    refs.coachToggle.addEventListener('change', function () { setCoachEnabled(refs.coachToggle.checked); });
+    refs.coachDetailsBtn.addEventListener('click', toggleCoachDetails);
+    refs.coachUndoBtn.addEventListener('click', undoCoachReview);
+    refs.coachDismissBtn.addEventListener('click', dismissCoachReview);
     refs.soundBtn.addEventListener('click', function () { toggleSound(); });
     refs.helpBtn.addEventListener('click', function () { openHelp(); });
     refs.helpClose.addEventListener('click', function () { closeHelp(); });
@@ -2494,6 +3454,8 @@
       var key = ev.key;
       if (key === 'p' || key === 'P') { ev.preventDefault(); doPass(); }
       else if (key === 'u' || key === 'U') { ev.preventDefault(); undo(); }
+      else if (key === 'h' || key === 'H') { ev.preventDefault(); if (!ev.repeat) toggleHint(); }
+      else if (key === 't' || key === 'T') { ev.preventDefault(); if (!ev.repeat) toggleTactical(); }
       else if (key === 'n' || key === 'N') { ev.preventDefault(); newGame(); }
       else if (key === 'm' || key === 'M') { ev.preventDefault(); toggleSound(); }
       else if (key === '?') { ev.preventDefault(); openHelp(); }
@@ -2513,6 +3475,7 @@
 
   function boot() {
     cacheRefs();
+    buildScenarioPicker();
     buildGrid();
     buildBoard();
     bindUI();
@@ -2524,6 +3487,8 @@
       console.error('Engine worker failed after start.', err);
       state.thinking = false;
       state.busy = false;
+      state.searchStuck = false;
+      clearPractice();
       if (!state.engineReady || recovering) return;
       recovering = true;
       setStatusSub('The engine connection was lost. Restarting…');

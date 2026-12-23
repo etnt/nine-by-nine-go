@@ -37,7 +37,8 @@ struct Node {
     first_child: i32,
     next_sibling: i32,
     visits: u32,
-    /// Sum of playout results from the perspective of the player who made `mv`.
+    /// For a child, results from the perspective of the player who made `mv`.
+    /// For the root, results from the perspective of the player to move.
     value_sum: f32,
     rave_visits: f32,
     rave_sum: f32,
@@ -242,8 +243,9 @@ fn select_child(nodes: &[Node], ni: usize) -> usize {
     best
 }
 
-/// Root-child statistics, for tests and diagnostics.
+/// Root-child statistics, for tests, diagnostics, and practice tools.
 #[allow(dead_code)]
+#[derive(Clone, Debug)]
 pub struct RootChildStat {
     pub mv: i32,
     pub visits: u32,
@@ -253,22 +255,67 @@ pub struct RootChildStat {
     pub prior: f32,
 }
 
+/// A non-mutating view of one root search. Root and child values use the
+/// perspective of the player to move at the root.
+#[derive(Clone, Debug)]
+pub struct SearchReport {
+    pub best_move: i32,
+    pub position_hash: u64,
+    pub move_number: u32,
+    pub player: u8,
+    pub simulations: u32,
+    pub root_visits: u32,
+    pub root_value_sum: f32,
+    pub children: Vec<RootChildStat>,
+}
+
+fn make_report(
+    nodes: &[Node],
+    best_move: i32,
+    children: Vec<RootChildStat>,
+    simulations: u32,
+) -> SearchReport {
+    SearchReport {
+        best_move,
+        position_hash: nodes[0].hash,
+        move_number: nodes[0].board.move_number,
+        player: nodes[0].player,
+        simulations,
+        root_visits: nodes[0].visits,
+        root_value_sum: nodes[0].value_sum,
+        children,
+    }
+}
+
 /// Run `simulations` MCTS iterations from `root`; returns the best move
 /// (0..=80 or PASS = 81) without applying it. `root_history` must contain the
 /// positional hashes of every position already played in the game (including
 /// the root position); the search never proposes a root move that would
 /// recreate one of them.
 pub fn search(root: &Board, root_history: &[u64], simulations: u32, rng: &mut Rng) -> i32 {
-    search_stats(root, root_history, simulations, rng).0
+    search_report(root, root_history, simulations, rng).best_move
 }
 
 /// Like `search` but also returns the root children's statistics.
+#[allow(dead_code)]
 pub fn search_stats(
     root: &Board,
     root_history: &[u64],
     simulations: u32,
     rng: &mut Rng,
 ) -> (i32, Vec<RootChildStat>) {
+    let report = search_report(root, root_history, simulations, rng);
+    (report.best_move, report.children)
+}
+
+/// Run a root search and retain statistics for practice analysis. This function
+/// does not apply the selected move to the supplied board or game history.
+pub fn search_report(
+    root: &Board,
+    root_history: &[u64],
+    simulations: u32,
+    rng: &mut Rng,
+) -> SearchReport {
     let mut nodes: Vec<Node> = Vec::with_capacity(simulations as usize + 1);
     let root_hash = zobrist::hash(root);
     let mut history: HashSet<u64> = root_history.iter().copied().collect();
@@ -291,7 +338,7 @@ pub fn search_stats(
     });
     nodes[0].untried = build_untried(root, rng, &history, &[root_hash]);
     if nodes[0].untried.is_empty() {
-        return (PASS, Vec::new());
+        return make_report(&nodes, PASS, Vec::new(), simulations);
     }
 
     for _ in 0..simulations {
@@ -389,7 +436,9 @@ pub fn search_stats(
         for &ni in path.iter() {
             let n = &mut nodes[ni as usize];
             n.visits += 1;
-            if ni != 0 {
+            if ni == 0 {
+                n.value_sum += if n.player == 1 { z } else { -z };
+            } else {
                 let mover = 3 - n.player; // player who made n.mv
                 n.value_sum += if mover == 1 { z } else { -z };
             }
@@ -420,7 +469,7 @@ pub fn search_stats(
     // every exact tie).
     let mut best = nodes[0].first_child;
     if best == -1 {
-        return (PASS, Vec::new());
+        return make_report(&nodes, PASS, Vec::new(), simulations);
     }
     let mut ci = nodes[0].first_child;
     while ci != -1 {
@@ -448,7 +497,14 @@ pub fn search_stats(
         });
         ci = c.next_sibling;
     }
-    (nodes[best as usize].mv, stats)
+    let best_move = nodes[best as usize].mv;
+    stats.sort_by(|a, b| {
+        b.visits
+            .cmp(&a.visits)
+            .then_with(|| b.value_sum.total_cmp(&a.value_sum))
+            .then_with(|| a.mv.cmp(&b.mv))
+    });
+    make_report(&nodes, best_move, stats, simulations)
 }
 
 #[cfg(test)]
@@ -643,6 +699,26 @@ mod tests {
         if mv != PASS {
             assert!(g.is_legal(mv), "selected root move {mv} illegal");
             assert_eq!(g.play(mv), 1);
+        }
+    }
+
+    #[test]
+    fn root_report_uses_side_to_move_perspective() {
+        for player in 1..=2 {
+            let mut board = Board::new();
+            board.point.fill(1);
+            board.to_move = player;
+            board.passes = 1;
+            let history = vec![zobrist::hash(&board)];
+            let simulations = 8;
+            let report = search_report(&board, &history, simulations, &mut Rng::new(91));
+            let expected = if player == 1 { 1.0 } else { -1.0 };
+            assert_eq!(report.player, player);
+            assert_eq!(report.root_visits, simulations);
+            assert_eq!(report.root_value_sum, expected * simulations as f32);
+            assert_eq!(report.best_move, PASS);
+            assert_eq!(report.children.len(), 1);
+            assert_eq!(report.children[0].value_sum, expected * simulations as f32);
         }
     }
 

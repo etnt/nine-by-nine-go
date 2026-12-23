@@ -122,6 +122,56 @@ impl Board {
         count
     }
 
+    /// Liberty category for every point: 0 empty, 1 one liberty, 2 two
+    /// liberties, 3 three or more. Legal groups always have a liberty.
+    pub fn liberty_report(&self) -> [u8; 81] {
+        let mut report = [0u8; 81];
+        let mut visited = [false; 81];
+        for start in 0..81 {
+            if self.point[start] == 0 || visited[start] {
+                continue;
+            }
+            let color = self.point[start];
+            let mut stack = [0u8; 81];
+            let mut stack_len = 1;
+            let mut group = [0u8; 81];
+            let mut group_len = 0;
+            let mut liberty_seen = [false; 81];
+            let mut liberties = 0usize;
+            stack[0] = start as u8;
+            visited[start] = true;
+
+            while stack_len > 0 {
+                stack_len -= 1;
+                let point = stack[stack_len] as usize;
+                group[group_len] = point as u8;
+                group_len += 1;
+                for &neighbor in NEIGH[point].iter() {
+                    if neighbor == 81 {
+                        continue;
+                    }
+                    let neighbor = neighbor as usize;
+                    if self.point[neighbor] == 0 {
+                        if !liberty_seen[neighbor] {
+                            liberty_seen[neighbor] = true;
+                            liberties += 1;
+                        }
+                    } else if self.point[neighbor] == color && !visited[neighbor] {
+                        visited[neighbor] = true;
+                        stack[stack_len] = neighbor as u8;
+                        stack_len += 1;
+                    }
+                }
+            }
+
+            let value = if liberties >= 3 { 3 } else { liberties as u8 };
+            for &point in group[..group_len].iter() {
+                report[point as usize] = value;
+            }
+        }
+        report
+    }
+
     fn remove_group(&mut self, start: usize, color: u8, single_pt: &mut u8) -> usize {
         let mut stack = [0u8; 81];
         let mut sp = 0usize;
@@ -505,6 +555,53 @@ mod tests {
             assert!(lp && lc);
             assert!((wp - wc).abs() < 1e-6, "pt {pt}: pass {wp} vs none {wc}");
         }
+    }
+
+    #[test]
+    fn liberty_report_marks_groups_and_shared_liberties() {
+        let empty = Board::new();
+        assert!(empty.liberty_report().iter().all(|&value| value == 0));
+
+        let mut corner = Board::new();
+        corner.point[0] = 1;
+        assert_eq!(corner.liberty_report()[0], 2);
+        corner.point[0] = 2;
+        assert_eq!(
+            corner.liberty_report()[0],
+            2,
+            "both colors use the same rules"
+        );
+
+        let mut edge = Board::new();
+        edge.point[1] = 1;
+        assert_eq!(edge.liberty_report()[1], 3);
+        let mut center = Board::new();
+        center.point[40] = 1;
+        assert_eq!(
+            center.liberty_report()[40],
+            3,
+            "four liberties use the capped value"
+        );
+
+        let mut group = Board::new();
+        group.point[40] = 1;
+        group.point[41] = 1;
+        for &point in &[31, 32, 42, 49] {
+            group.point[point] = 2;
+        }
+        let report = group.liberty_report();
+        assert_eq!(report[40], 2);
+        assert_eq!(report[41], 2, "connected stones share one group result");
+        assert_eq!(
+            report[39], 0,
+            "empty liberty points keep the empty sentinel"
+        );
+        assert_eq!(report[50], 0);
+
+        group.point[39] = 2;
+        let report = group.liberty_report();
+        assert_eq!(report[40], 1);
+        assert_eq!(report[41], 1);
     }
 
     #[test]

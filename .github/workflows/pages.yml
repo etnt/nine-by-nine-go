@@ -46,6 +46,15 @@ jobs:
       - name: Test the embedded Wasm
         run: node tests/wasm_smoke.mjs
 
+      - name: Test practice state helpers
+        run: node tests/practice_state.mjs
+
+      - name: Test practice scenarios
+        run: node tests/scenarios_smoke.mjs
+
+      - name: Test coach calibration
+        run: node tests/coach_smoke.mjs
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 

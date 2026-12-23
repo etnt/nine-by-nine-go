@@ -8,7 +8,15 @@ Open `index.html` in a modern browser to play. The file contains the HTML, CSS, 
 - Easy, Medium, and Hard use 600, 1800, and 4500 search simulations.
 - Click an intersection or use the arrow keys and Enter or Space.
 - P passes. U undoes your last turn. N starts a new game.
+- H shows or hides up to three practice hints.
+- T toggles Tactical Vision for groups with one or two liberties.
 - M toggles sound. The ? key opens the rules.
+
+Hints show engine estimates and visit counts. They do not change the game. Worker mode uses 1800 simulations. Main-thread mode caps the hint search at 600 simulations. Tactical Vision uses numbered badges and outlines. It does not run a search.
+
+The optional move-review coach analyzes before your turn and runs a follow-up search after your move in normal games. It requires worker mode and pauses during scenarios. A review appears after a drop of at least 10 percentage points. Finished games use the exact final result. You can read the estimates, dismiss the review, or undo and show the engine choice. The Practice panel keeps the latest outcome visible, including when no review meets the threshold. The threshold comes from a small calibration sample and needs more player data.
+
+The Practice panel also loads four capture and life-and-death scenarios. Two puzzles use the center. Two puzzles use a three-stone corner group. Load starts a preset. Retry restores its setup. Exit returns to a normal game. Scenario goals and results appear in the panel.
 
 Try it [here](https://etnt.github.io/nine-by-nine-go)
 
@@ -27,7 +35,7 @@ rustup target add wasm32-unknown-unknown
 python3 build.py
 ```
 
-The build compiles `engine/` in release mode. It encodes `go9x9.wasm` as base64 text. It replaces the placeholder in `src/template.html` and writes `index.html`.
+The build compiles `engine/` in release mode. It encodes `go9x9.wasm` as base64 text. It also inlines `src/practice.js` and `src/scenarios.json`. It replaces the placeholders in `src/template.html` and writes `index.html`.
 
 ## Test
 
@@ -37,9 +45,12 @@ Run these commands in the project directory.
 cargo test --manifest-path engine/Cargo.toml
 python3 build.py
 node tests/wasm_smoke.mjs
+node tests/practice_state.mjs
+node tests/scenarios_smoke.mjs
+node tests/coach_smoke.mjs
 ```
 
-The Rust suite covers captures, suicide, ko, superko, scoring, and deterministic search. It also covers PUCT, RAVE, and complete AI self-play. The Node smoke test reads the Wasm from the final HTML. It checks the C ABI and plays a complete AI-vs-AI game.
+The Rust suite covers captures, suicide, ko, superko, scoring, and deterministic search. It also covers PUCT, RAVE, practice analysis, liberty reports, and complete AI self-play. The Node smoke test reads the Wasm from the final HTML. It checks the C ABI, non-mutating analysis, and a complete AI-vs-AI game. The practice-state test covers request tokens, candidate ranking, visit thresholds, estimate formatting, and scenario goals. The scenario smoke test checks every setup and complete solution or failure path against the final Wasm.
 
 ## Publish to GitHub Pages
 
@@ -67,8 +78,12 @@ The interface includes responsive wood and stone rendering. It also includes key
 ## Files
 
 - `index.html` is the finished game. Open or share this file.
-- `src/template.html` contains the editable UI source and Wasm placeholder.
+- `src/template.html` contains the editable UI source and build placeholders.
+- `src/practice.js` contains pure practice-state helpers.
+- `src/scenarios.json` contains validated practice positions and goals.
 - `engine/src/` contains the Rust rules and MCTS engine.
+- `tests/scenarios_smoke.mjs` tests the scenario presets.
+- `tests/coach_smoke.mjs` checks coach calibration against real search reports.
 - `build.py` builds the single-file game.
 - `tests/wasm_smoke.mjs` tests the final artifact.
 - `.github/workflows/pages.yml` builds, tests, and publishes the site.
