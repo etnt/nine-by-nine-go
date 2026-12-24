@@ -28,6 +28,10 @@ The engine enforces captures, suicide prevention, simple ko, and positional supe
 
 Search runs in a Web Worker, which is a background browser task. If the browser blocks Blob workers, a smaller search runs on the main thread.
 
+## Make targets
+
+Run `make` to build the game and run all checks. Use `make fmt` to format the Rust code, `make build` to rebuild `index.html`, `make test` to build and test, and `make clean` to remove build output.
+
 ## Rebuild
 
 Install Rust, Cargo, Python 3, and the Wasm target. Then run these commands in the project directory.
