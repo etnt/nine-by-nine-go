@@ -81,7 +81,7 @@ function territoryReport() {
 
 // Initial state and a real capture through the embedded module.
 go.go_reset(1);
-assert.equal(go.go_version(), 130);
+assert.equal(go.go_version(), 140);
 assert.equal(go.go_turn(), 1);
 assert.equal(go.go_move_number(), 0);
 assert(board().every((point) => point === 0));
@@ -266,6 +266,42 @@ assert.equal(workerTerritory.result.report.positionHash, workerBefore.result.pos
 assert(workerTerritory.result.report.black.length === 81);
 const workerAfter = await callWorker({ type: 'call', id: 4, method: 'state', args: [] });
 assert.deepEqual(plain(workerAfter.result), plain(workerBefore.result));
+
+// 13x13 mode uses 169 points and pass value 169.
+go.go_reset_size(9, 13);
+assert.equal(go.go_board_size(), 13);
+assert.equal(go.go_is_legal(168), 1);
+assert.equal(go.go_is_legal(169), 1);
+assert.equal(go.go_is_legal(170), 0);
+const board13 = new Uint8Array(go.memory.buffer, go.go_board_ptr() >>> 0, 169).slice();
+assert.equal(board13.length, 169);
+assert(board13.every((point) => point === 0));
+playAll([71, 84, 83, 169, 85, 169, 97]);
+assert.equal(go.go_captures(1), 1);
+const board13After = new Uint8Array(go.memory.buffer, go.go_board_ptr() >>> 0, 169);
+assert.equal(board13After[84], 0);
+const first13 = go.go_genmove(64, 12345);
+assert(first13 >= 0 && first13 <= 169);
+assert.equal(go.go_last_move(), first13);
+go.go_reset_size(9, 13);
+assert.equal(go.go_territory(8, 7), 1);
+assert(go.go_territory_black(168) <= 8);
+assert.equal(go.go_analyze(64, 12345), 1);
+assert(analysisReport().children.length > 0);
+for (const child of analysisReport().children) {
+  assert(child.move >= 0 && child.move <= 169);
+}
+
+const workerReset13 = await callWorker({
+  type: 'call', id: 5, method: 'reset', args: [5, 13]
+});
+assert.equal(workerReset13.ok, true);
+assert.equal(workerReset13.result.board.length, 169);
+const workerTerritory13 = await callWorker({
+  type: 'call', id: 6, method: 'territory', args: [8, 99]
+});
+assert.equal(workerTerritory13.ok, true);
+assert.equal(workerTerritory13.result.report.black.length, 169);
 
 // Play a complete AI-vs-AI game using only the final HTML's embedded Wasm.
 go.go_reset(6);

@@ -15,7 +15,9 @@
 
 use std::collections::HashSet;
 
-use crate::board::{cheb, margin_x2, Board, NEIGH, PASS};
+#[cfg(test)]
+use crate::board::PASS;
+use crate::board::{cheb, margin_x2, Board, MAX_POINTS, NO_NEIGHBOR};
 use crate::rng::Rng;
 use crate::zobrist;
 
@@ -57,8 +59,8 @@ struct Node {
 /// weight). The deterministic noise only shuffles the expansion order; the
 /// child stores the clean weight as its prior.
 fn collect_moves(b: &Board, rng: &mut Rng) -> Vec<(i32, f32, f32)> {
-    let mut list: Vec<(i32, f32, f32)> = Vec::with_capacity(82);
-    for pt in 0..81usize {
+    let mut list: Vec<(i32, f32, f32)> = Vec::with_capacity(b.points() + 1);
+    for pt in 0..b.points() {
         if b.point[pt] != 0 || b.ko == pt as u8 {
             continue;
         }
@@ -67,7 +69,7 @@ fn collect_moves(b: &Board, rng: &mut Rng) -> Vec<(i32, f32, f32)> {
             list.push((pt as i32, p * (0.9 + 0.2 * rng.next_f32()), p));
         }
     }
-    list.push((PASS, 0.4, 0.4));
+    list.push((b.pass(), 0.4, 0.4));
     list
 }
 
@@ -83,7 +85,7 @@ fn build_untried(
 ) -> Vec<(i32, f32)> {
     let mut kept: Vec<(i32, f32, f32)> = Vec::new();
     for (mv, noisy, w) in collect_moves(b, rng) {
-        if mv == PASS {
+        if mv == b.pass() {
             kept.push((mv, noisy, w));
             continue;
         }
@@ -108,15 +110,19 @@ fn build_untried(
 
 /// Heuristic-biased random playout. Returns the result from Black's perspective
 /// and the final board. Simple ko only (see module docs).
-fn playout_board(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> (f32, Board) {
+fn playout_board(start: &Board, rng: &mut Rng, markers: &mut [u8; MAX_POINTS]) -> (f32, Board) {
     let mut b = *start;
-    let limit = start.move_number + MAX_PLAYOUT_EXTRA;
+    let extra = if b.size == 13 { 180 } else { MAX_PLAYOUT_EXTRA };
+    let limit = start.move_number + extra;
     let mut last = b.last_move;
+    let pass = b.pass();
+    let late_move = if b.size == 13 { 110 } else { PLAYOUT_LATE_MOVE };
     while b.passes < 2 && b.move_number < limit {
         let me = b.to_move;
         let mut best_pt = -1i32;
         let mut best_score = 0.0f32; // baseline 0 = passing
-        for (pt, neighbors) in NEIGH.iter().enumerate() {
+        for pt in 0..b.points() {
+            let neighbors = b.neighbors(pt);
             if b.point[pt] != 0 || b.ko == pt as u8 || b.is_eye_for(pt, me) {
                 continue;
             }
@@ -126,7 +132,7 @@ fn playout_board(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> (f32, 
             let mut saved = false;
             let mut self_atari_risk = true;
             for &nb in neighbors.iter() {
-                if nb == 81 {
+                if nb == NO_NEIGHBOR {
                     continue;
                 }
                 let nb = nb as usize;
@@ -161,9 +167,9 @@ fn playout_board(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> (f32, 
                 s += 3.5; // save an atari group
             }
             // Locality bonus only for real board points; a pass last move
-            // (81) is not a coordinate.
-            if (0..PASS).contains(&last) {
-                let d = cheb(pt, last as usize);
+            // is not a coordinate.
+            if (0..pass).contains(&last) {
+                let d = cheb(pt, last as usize, b.side());
                 if d == 1 {
                     s += 1.0;
                 } else if d == 2 {
@@ -180,13 +186,13 @@ fn playout_board(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> (f32, 
         }
         // Late in the playout, weak candidates become passes so the game ends.
         let mv = if best_pt >= 0
-            && !(b.move_number - start.move_number > PLAYOUT_LATE_MOVE && best_score < 1.6)
+            && !(b.move_number - start.move_number > late_move && best_score < 1.6)
         {
             best_pt
         } else {
-            PASS
+            pass
         };
-        if mv == PASS {
+        if mv == pass {
             b.play_pass();
         } else if let Some((nb, _, _)) = b.try_play(mv as usize) {
             if markers[mv as usize] == 0 {
@@ -212,7 +218,7 @@ fn playout_board(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> (f32, 
 /// Heuristic-biased random playout; returns the result z from black's
 /// perspective (+1 / 0 / -1). Fills `markers` with the color that first
 /// played each point (for RAVE).
-fn playout(start: &Board, rng: &mut Rng, markers: &mut [u8; 81]) -> f32 {
+fn playout(start: &Board, rng: &mut Rng, markers: &mut [u8; MAX_POINTS]) -> f32 {
     playout_board(start, rng, markers).0
 }
 
@@ -224,19 +230,20 @@ pub struct TerritoryReport {
     pub move_number: u32,
     pub player: u8,
     pub simulations: u32,
-    pub black: [u32; 81],
-    pub white: [u32; 81],
+    pub black: [u32; MAX_POINTS],
+    pub white: [u32; MAX_POINTS],
 }
 
 pub fn territory(root: &Board, simulations: u32, rng: &mut Rng) -> TerritoryReport {
     let simulations = simulations.max(1);
-    let mut black = [0u32; 81];
-    let mut white = [0u32; 81];
+    let mut black = [0u32; MAX_POINTS];
+    let mut white = [0u32; MAX_POINTS];
+    let points = root.points();
     for _ in 0..simulations {
-        let mut markers = [0u8; 81];
+        let mut markers = [0u8; MAX_POINTS];
         let (_, final_board) = playout_board(root, rng, &mut markers);
         let owner = crate::board::ownership(&final_board);
-        for point in 0..81 {
+        for point in 0..points {
             if owner[point] == 1 {
                 black[point] += 1;
             } else if owner[point] == 2 {
@@ -333,7 +340,7 @@ fn make_report(
 }
 
 /// Run `simulations` MCTS iterations from `root`; returns the best move
-/// (0..=80 or PASS = 81) without applying it. `root_history` must contain the
+/// (a board point or the current pass value) without applying it. `root_history` must contain the
 /// positional hashes of every position already played in the game (including
 /// the root position); the search never proposes a root move that would
 /// recreate one of them.
@@ -362,6 +369,8 @@ pub fn search_report(
     rng: &mut Rng,
 ) -> SearchReport {
     let mut nodes: Vec<Node> = Vec::with_capacity(simulations as usize + 1);
+    let root_points = root.points();
+    let root_pass = root.pass();
     let root_hash = zobrist::hash(root);
     let mut history: HashSet<u64> = root_history.iter().copied().collect();
     history.insert(root_hash);
@@ -383,13 +392,13 @@ pub fn search_report(
     });
     nodes[0].untried = build_untried(root, rng, &history, &[root_hash]);
     if nodes[0].untried.is_empty() {
-        return make_report(&nodes, PASS, Vec::new(), simulations);
+        return make_report(&nodes, root_pass, Vec::new(), simulations);
     }
 
     for _ in 0..simulations {
         // AMAF markers are per-simulation: selection/expansion path moves and
         // playout moves alike, wiped before every simulation.
-        let mut markers = [0u8; 81];
+        let mut markers = [0u8; MAX_POINTS];
         let mut path: Vec<u32> = Vec::with_capacity(64);
         path.push(0);
         let mut cur = 0usize;
@@ -398,7 +407,7 @@ pub fn search_report(
         while !nodes[cur].terminal && nodes[cur].untried.is_empty() {
             cur = select_child(&nodes, cur);
             let m = nodes[cur].mv;
-            if (0..81).contains(&m) && markers[m as usize] == 0 {
+            if (0..root_points as i32).contains(&m) && markers[m as usize] == 0 {
                 markers[m as usize] = 3 - nodes[cur].player; // the mover
             }
             path.push(cur as u32);
@@ -410,10 +419,10 @@ pub fn search_report(
             let parent_player = nodes[cur].player;
             let parent_hash = nodes[cur].hash;
             let parent_parent = nodes[cur].parent;
-            if (0..81).contains(&mv) && markers[mv as usize] == 0 {
+            if (0..root_points as i32).contains(&mv) && markers[mv as usize] == 0 {
                 markers[mv as usize] = parent_player; // the mover
             }
-            let nb = if mv == PASS {
+            let nb = if mv == root_pass {
                 let mut nb = nodes[cur].board;
                 nb.play_pass();
                 nb
@@ -499,7 +508,7 @@ pub fn search_report(
             while ci != -1 {
                 let c = ci as usize;
                 let m = nodes[c].mv;
-                if (0..81).contains(&m) && markers[m as usize] == player {
+                if (0..root_points as i32).contains(&m) && markers[m as usize] == player {
                     nodes[c].rave_visits += 1.0;
                     nodes[c].rave_sum += rave_delta;
                 }
@@ -514,7 +523,7 @@ pub fn search_report(
     // every exact tie).
     let mut best = nodes[0].first_child;
     if best == -1 {
-        return make_report(&nodes, PASS, Vec::new(), simulations);
+        return make_report(&nodes, root_pass, Vec::new(), simulations);
     }
     let mut ci = nodes[0].first_child;
     while ci != -1 {
@@ -599,14 +608,18 @@ mod tests {
         let mut board = Board::new();
         board.point.fill(1);
         let report = territory(&board, 8, &mut Rng::new(19));
-        assert!(report.black.iter().all(|&count| count == 8));
-        assert!(report.white.iter().all(|&count| count == 0));
+        assert!(report.black[..board.points()]
+            .iter()
+            .all(|&count| count == 8));
+        assert!(report.white[..board.points()]
+            .iter()
+            .all(|&count| count == 0));
     }
 
     #[test]
     fn playout_board_result_matches_final_score() {
         let board = Board::new();
-        let mut markers = [0u8; 81];
+        let mut markers = [0u8; MAX_POINTS];
         let (result, final_board) = playout_board(&board, &mut Rng::new(5), &mut markers);
         let margin = margin_x2(&final_board);
         let expected = if margin > 0 {
@@ -623,7 +636,7 @@ mod tests {
     fn playout_terminates_and_scores() {
         let board = Board::new();
         let mut rng = Rng::new(5);
-        let mut markers = [0u8; 81];
+        let mut markers = [0u8; MAX_POINTS];
         let z = playout(&board, &mut rng, &mut markers);
         assert!((-1.0..=1.0).contains(&z));
     }

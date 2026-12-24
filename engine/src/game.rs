@@ -1,7 +1,9 @@
 //! Game wrapper: move validation incl. positional superko, move history,
 //! captures-by-player, two-pass game end, Chinese area scoring with 6.5 komi.
 
-use crate::board::{margin_x2, Board, PASS};
+#[cfg(test)]
+use crate::board::PASS;
+use crate::board::{margin_x2, Board};
 use crate::zobrist;
 
 pub struct Game {
@@ -17,7 +19,11 @@ pub struct Game {
 
 impl Game {
     pub fn new() -> Game {
-        let board = Board::new();
+        Game::with_size(9)
+    }
+
+    pub fn with_size(size: u8) -> Game {
+        let board = Board::with_size(size);
         let history = vec![zobrist::hash(&board)];
         Game {
             board,
@@ -53,19 +59,20 @@ impl Game {
         }
     }
 
-    /// Play `mv` (0..=80 stone, 81 pass). Returns 1 ok, 0 illegal, -1 game over.
+    /// Play a stone point or the pass value for the current board size.
+    /// Returns 1 ok, 0 illegal, -1 game over.
     pub fn play(&mut self, mv: i32) -> i32 {
         if self.over {
             return -1;
         }
-        if mv == PASS {
+        if mv == self.board.pass() {
             self.board.play_pass();
             if self.board.passes >= 2 {
                 self.finish();
             }
             return 1;
         }
-        if !(0..81).contains(&mv) {
+        if mv < 0 || mv >= self.board.points() as i32 {
             return 0;
         }
         let mv = mv as usize;
@@ -84,12 +91,12 @@ impl Game {
         if self.over {
             return false;
         }
-        if mv == PASS {
+        if mv == self.board.pass() {
             return true;
         }
         // try_play already covers occupancy, ko and suicide; no cheap
         // pre-check and no second application needed.
-        (0..81).contains(&mv) && self.try_superko(mv as usize).is_some()
+        mv >= 0 && mv < self.board.points() as i32 && self.try_superko(mv as usize).is_some()
     }
 }
 

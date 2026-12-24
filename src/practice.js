@@ -54,7 +54,7 @@
     var ranked = rankChildren(report.children).filter(function (child) {
       return Number(child.visits) >= minimum &&
         Number(child.winRate) >= 0 && Number(child.winRate) <= 10000 &&
-        Number(child.move) >= 0 && Number(child.move) <= 81;
+        Number(child.move) >= 0 && Number(child.move) <= 169;
     });
     if (focusMove !== undefined && focusMove !== null) {
       for (var i = 0; i < ranked.length; i++) {
@@ -188,9 +188,10 @@
   }
 
   function territoryPoint(report, index) {
-    if (!report || index < 0 || index >= 81) return null;
+    if (!report || index < 0 || !report.black || !report.white ||
+        index >= report.black.length || index >= report.white.length) return null;
     var samples = Number(report.samples);
-    if (!samples || samples < 0 || !report.black || !report.white) return null;
+    if (!samples || samples < 0) return null;
     var blackCount = Number(report.black[index]);
     var whiteCount = Number(report.white[index]);
     var black = Math.round(100 * blackCount / samples);
@@ -208,11 +209,12 @@
     if (!report || !Number(report.samples)) return null;
     var black = 0;
     var white = 0;
-    for (var point = 0; point < 81; point++) {
+    var points = report.black.length;
+    for (var point = 0; point < points; point++) {
       black += Number(report.black[point]);
       white += Number(report.white[point]);
     }
-    var total = 81 * Number(report.samples);
+    var total = points * Number(report.samples);
     var blackPercent = Math.round(100 * black / total);
     var whitePercent = Math.round(100 * white / total);
     return {

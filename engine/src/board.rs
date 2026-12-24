@@ -1,32 +1,36 @@
-//! 9x9 Go board: stones, liberties, captures, suicide, simple ko, passes,
-//! Chinese area scoring. Colors: 0 = empty, 1 = black, 2 = white.
-//! Moves: 0..=80 are board points (row-major, top-left origin), 81 = pass.
+//! Go board for 9x9 and 13x13: stones, liberties, captures, suicide, simple
+//! ko, passes, Chinese area scoring. Colors: 0 = empty, 1 = black, 2 = white.
+//! Moves are row-major board points; the point after the board is pass.
 
+pub const MAX_SIZE: usize = 13;
+pub const MAX_POINTS: usize = MAX_SIZE * MAX_SIZE;
+pub const NO_NEIGHBOR: u8 = u8::MAX;
+/// Default 9x9 pass value, kept for tests and callers that use the old size.
+#[allow(dead_code)]
 pub const PASS: i32 = 81;
 pub const KOMI: f32 = 6.5;
 
-/// Precomputed neighbor table; 81 marks "no neighbor".
-const fn build_neighbors() -> [[u8; 4]; 81] {
+const fn build_neighbors(size: usize) -> [[u8; 4]; MAX_POINTS] {
     #![allow(unused_assignments)]
-    let mut t = [[81u8; 4]; 81];
+    let mut t = [[NO_NEIGHBOR; 4]; MAX_POINTS];
     let mut i = 0;
-    while i < 81 {
-        let r = i / 9;
-        let c = i % 9;
+    while i < size * size {
+        let r = i / size;
+        let c = i % size;
         let mut k = 0usize;
         if r > 0 {
-            t[i][k] = (i - 9) as u8;
+            t[i][k] = (i - size) as u8;
             k += 1;
         }
-        if r < 8 {
-            t[i][k] = (i + 9) as u8;
+        if r < size - 1 {
+            t[i][k] = (i + size) as u8;
             k += 1;
         }
         if c > 0 {
             t[i][k] = (i - 1) as u8;
             k += 1;
         }
-        if c < 8 {
+        if c < size - 1 {
             t[i][k] = (i + 1) as u8;
             k += 1;
         }
@@ -35,23 +39,27 @@ const fn build_neighbors() -> [[u8; 4]; 81] {
     t
 }
 
-pub static NEIGH: [[u8; 4]; 81] = build_neighbors();
+pub static NEIGH9: [[u8; 4]; MAX_POINTS] = build_neighbors(9);
+pub static NEIGH13: [[u8; 4]; MAX_POINTS] = build_neighbors(13);
+#[allow(dead_code)]
+pub static NEIGH: [[u8; 4]; MAX_POINTS] = build_neighbors(9);
 
-/// Chebyshev distance between two points.
-pub fn cheb(a: usize, b: usize) -> i32 {
-    let (ra, ca) = (a / 9, a % 9);
-    let (rb, cb) = (b / 9, b % 9);
+/// Chebyshev distance between two points on a board of `size`.
+pub fn cheb(a: usize, b: usize, size: usize) -> i32 {
+    let (ra, ca) = (a / size, a % size);
+    let (rb, cb) = (b / size, b % size);
     (ra as i32 - rb as i32)
         .abs()
         .max((ca as i32 - cb as i32).abs())
 }
 
-/// Board state. Cheap to copy (~110 bytes), so MCTS/playouts clone freely.
+/// Board state. Cheap to copy, so MCTS/playouts clone freely.
 #[derive(Clone, Copy)]
 pub struct Board {
-    pub point: [u8; 81],
+    pub size: u8,
+    pub point: [u8; MAX_POINTS],
     pub to_move: u8,
-    /// Simple-ko point forbidden for the immediate recapture; 81 = none.
+    /// Simple-ko point forbidden for the immediate recapture; equals pass if none.
     pub ko: u8,
     /// Stones captured BY each player (index 1 = black, 2 = white).
     pub captures: [u32; 3],
@@ -61,11 +69,18 @@ pub struct Board {
 }
 
 impl Board {
+    #[allow(dead_code)]
     pub fn new() -> Board {
+        Board::with_size(9)
+    }
+
+    pub fn with_size(size: u8) -> Board {
+        let size = if size == 13 { 13 } else { 9 };
         Board {
-            point: [0; 81],
+            size,
+            point: [0; MAX_POINTS],
             to_move: 1,
-            ko: 81,
+            ko: (size as usize * size as usize) as u8,
             captures: [0; 3],
             passes: 0,
             last_move: -1,
@@ -73,10 +88,30 @@ impl Board {
         }
     }
 
+    pub fn side(&self) -> usize {
+        self.size as usize
+    }
+
+    pub fn points(&self) -> usize {
+        self.side() * self.side()
+    }
+
+    pub fn pass(&self) -> i32 {
+        self.points() as i32
+    }
+
+    pub fn neighbors(&self, pt: usize) -> &'static [u8; 4] {
+        if self.size == 13 {
+            &NEIGH13[pt]
+        } else {
+            &NEIGH9[pt]
+        }
+    }
+
     pub fn play_pass(&mut self) {
         self.passes += 1;
-        self.ko = 81;
-        self.last_move = PASS;
+        self.ko = self.pass() as u8;
+        self.last_move = self.pass();
         self.move_number += 1;
         self.to_move = 3 - self.to_move;
     }
@@ -88,10 +123,10 @@ impl Board {
         if color == 0 {
             return 0;
         }
-        let mut stack = [0u8; 81];
+        let mut stack = [0u8; MAX_POINTS];
         let mut sp = 0usize;
-        let mut seen = [false; 81];
-        let mut is_lib = [false; 81];
+        let mut seen = [false; MAX_POINTS];
+        let mut is_lib = [false; MAX_POINTS];
         let mut count = 0usize;
         stack[sp] = start as u8;
         sp += 1;
@@ -99,8 +134,8 @@ impl Board {
         while sp > 0 {
             sp -= 1;
             let p = stack[sp] as usize;
-            for &n in NEIGH[p].iter() {
-                if n == 81 {
+            for &n in self.neighbors(p).iter() {
+                if n == NO_NEIGHBOR {
                     continue;
                 }
                 let n = n as usize;
@@ -124,19 +159,20 @@ impl Board {
 
     /// Liberty category for every point: 0 empty, 1 one liberty, 2 two
     /// liberties, 3 three or more. Legal groups always have a liberty.
-    pub fn liberty_report(&self) -> [u8; 81] {
-        let mut report = [0u8; 81];
-        let mut visited = [false; 81];
-        for start in 0..81 {
+    pub fn liberty_report(&self) -> [u8; MAX_POINTS] {
+        let mut report = [0u8; MAX_POINTS];
+        let mut visited = [false; MAX_POINTS];
+        let points = self.points();
+        for start in 0..points {
             if self.point[start] == 0 || visited[start] {
                 continue;
             }
             let color = self.point[start];
-            let mut stack = [0u8; 81];
+            let mut stack = [0u8; MAX_POINTS];
             let mut stack_len = 1;
-            let mut group = [0u8; 81];
+            let mut group = [0u8; MAX_POINTS];
             let mut group_len = 0;
-            let mut liberty_seen = [false; 81];
+            let mut liberty_seen = [false; MAX_POINTS];
             let mut liberties = 0usize;
             stack[0] = start as u8;
             visited[start] = true;
@@ -146,8 +182,8 @@ impl Board {
                 let point = stack[stack_len] as usize;
                 group[group_len] = point as u8;
                 group_len += 1;
-                for &neighbor in NEIGH[point].iter() {
-                    if neighbor == 81 {
+                for &neighbor in self.neighbors(point).iter() {
+                    if neighbor == NO_NEIGHBOR {
                         continue;
                     }
                     let neighbor = neighbor as usize;
@@ -173,9 +209,9 @@ impl Board {
     }
 
     fn remove_group(&mut self, start: usize, color: u8, single_pt: &mut u8) -> usize {
-        let mut stack = [0u8; 81];
+        let mut stack = [0u8; MAX_POINTS];
         let mut sp = 0usize;
-        let mut seen = [false; 81];
+        let mut seen = [false; MAX_POINTS];
         let mut count = 0usize;
         stack[sp] = start as u8;
         sp += 1;
@@ -185,8 +221,8 @@ impl Board {
             let p = stack[sp] as usize;
             self.point[p] = 0;
             count += 1;
-            for &n in NEIGH[p].iter() {
-                if n == 81 {
+            for &n in self.neighbors(p).iter() {
+                if n == NO_NEIGHBOR {
                     continue;
                 }
                 let n = n as usize;
@@ -206,7 +242,8 @@ impl Board {
     /// Cheap 3x3 neighborhood shape test: own presence plus enemy contact
     /// around an empty point (used for heuristic move weighting).
     pub fn pattern3x3(&self, pt: usize, me: u8) -> bool {
-        let (r, c) = (pt / 9, pt % 9);
+        let side = self.side();
+        let (r, c) = (pt / side, pt % side);
         let mut own = 0;
         let mut enemy = 0;
         for dr in -1i32..=1 {
@@ -216,10 +253,10 @@ impl Board {
                 }
                 let rr = r as i32 + dr;
                 let cc = c as i32 + dc;
-                if !(0..=8).contains(&rr) || !(0..=8).contains(&cc) {
+                if rr < 0 || cc < 0 || rr >= side as i32 || cc >= side as i32 {
                     continue;
                 }
-                match self.point[(rr * 9 + cc) as usize] {
+                match self.point[(rr as usize * side + cc as usize) as usize] {
                     0 => {}
                     x if x == me => own += 1,
                     _ => enemy += 1,
@@ -237,8 +274,8 @@ impl Board {
         let mut n_empty = 0usize;
         let mut capture = false;
         let mut saved = false;
-        for &nb in NEIGH[pt].iter() {
-            if nb == 81 {
+        for &nb in self.neighbors(pt).iter() {
+            if nb == NO_NEIGHBOR {
                 continue;
             }
             let nb = nb as usize;
@@ -267,10 +304,9 @@ impl Board {
         if n_empty == 0 && !capture {
             p -= 0.6; // contact play, often self-atari
         }
-        // Locality bonus only for real board points; a pass last move (81)
-        // is not a coordinate.
-        if self.last_move >= 0 && self.last_move < PASS {
-            let d = cheb(pt, self.last_move as usize);
+        // Locality bonus only for real board points; a pass is not a coordinate.
+        if self.last_move >= 0 && self.last_move < self.pass() {
+            let d = cheb(pt, self.last_move as usize, self.side());
             if d == 1 {
                 p += 0.8;
             } else if d == 2 {
@@ -284,10 +320,11 @@ impl Board {
     }
 
     /// Apply a stone move. Returns the new board plus (captured count,
-    /// captured point if exactly one stone was captured, else 81).
+    /// captured point if exactly one stone was captured, else the pass value).
     /// Returns None if the move is illegal (occupied, ko, or suicide).
     pub fn try_play(&self, mv: usize) -> Option<(Board, u8, u8)> {
-        if mv >= 81 || self.point[mv] != 0 || self.ko == mv as u8 {
+        let pass = self.pass();
+        if mv >= self.points() || self.point[mv] != 0 || self.ko == mv as u8 {
             return None;
         }
         let mut b = *self;
@@ -295,9 +332,9 @@ impl Board {
         let opp = 3 - me;
         b.point[mv] = me;
         let mut cap = 0u8;
-        let mut cap_pt: u8 = 81;
-        for &n in NEIGH[mv].iter() {
-            if n == 81 {
+        let mut cap_pt: u8 = pass as u8;
+        for &n in self.neighbors(mv).iter() {
+            if n == NO_NEIGHBOR {
                 continue;
             }
             let n = n as usize;
@@ -313,8 +350,8 @@ impl Board {
         // exactly one liberty.
         let mut single = true;
         let mut own_libs = 0usize;
-        for &n in NEIGH[mv].iter() {
-            if n == 81 {
+        for &n in b.neighbors(mv).iter() {
+            if n == NO_NEIGHBOR {
                 continue;
             }
             let n = n as usize;
@@ -327,7 +364,7 @@ impl Board {
         b.ko = if cap == 1 && single && own_libs == 1 {
             cap_pt
         } else {
-            81
+            pass as u8
         };
         b.to_move = opp;
         b.passes = 0;
@@ -340,22 +377,23 @@ impl Board {
     /// True if `pt` is a one-point eye for `color` (playouts must not fill
     /// their own eyes, otherwise games never settle).
     pub fn is_eye_for(&self, pt: usize, color: u8) -> bool {
-        for &n in NEIGH[pt].iter() {
-            if n != 81 && self.point[n as usize] != color {
+        for &n in self.neighbors(pt).iter() {
+            if n != NO_NEIGHBOR && self.point[n as usize] != color {
                 return false;
             }
         }
-        let (r, c) = (pt / 9, pt % 9);
+        let side = self.side();
+        let (r, c) = (pt / side, pt % side);
         let mut bad = 0;
         let mut total = 0;
         for &(dr, dc) in [(-1i32, -1i32), (-1, 1), (1, -1), (1, 1)].iter() {
             let rr = r as i32 + dr;
             let cc = c as i32 + dc;
-            if !(0..=8).contains(&rr) || !(0..=8).contains(&cc) {
+            if rr < 0 || cc < 0 || rr >= side as i32 || cc >= side as i32 {
                 continue;
             }
             total += 1;
-            if self.point[(rr * 9 + cc) as usize] == 3 - color {
+            if self.point[(rr as usize * side + cc as usize) as usize] == 3 - color {
                 bad += 1;
             }
         }
@@ -369,21 +407,22 @@ impl Board {
 
 /// Owner of every point: 0 neutral, 1 Black, 2 White. Stones belong to their
 /// color. An empty region belongs to its only bordering color, or to nobody.
-pub fn ownership(b: &Board) -> [u8; 81] {
-    let mut owner = [0u8; 81];
-    for point in 0..81 {
+pub fn ownership(b: &Board) -> [u8; MAX_POINTS] {
+    let mut owner = [0u8; MAX_POINTS];
+    let points = b.points();
+    for point in 0..points {
         if b.point[point] != 0 {
             owner[point] = b.point[point];
         }
     }
 
-    let mut seen = [false; 81];
-    let mut stack = [0u8; 81];
-    for start in 0..81 {
+    let mut seen = [false; MAX_POINTS];
+    let mut stack = [0u8; MAX_POINTS];
+    for start in 0..points {
         if b.point[start] != 0 || seen[start] {
             continue;
         }
-        let mut region = [0u8; 81];
+        let mut region = [0u8; MAX_POINTS];
         let mut region_len = 0usize;
         let mut sp = 1usize;
         let mut touch_b = false;
@@ -395,8 +434,8 @@ pub fn ownership(b: &Board) -> [u8; 81] {
             let point = stack[sp] as usize;
             region[region_len] = point as u8;
             region_len += 1;
-            for &neighbor in NEIGH[point].iter() {
-                if neighbor == 81 {
+            for &neighbor in b.neighbors(point).iter() {
+                if neighbor == NO_NEIGHBOR {
                     continue;
                 }
                 let neighbor = neighbor as usize;
@@ -630,7 +669,9 @@ mod tests {
 
         let mut black = Board::new();
         black.point[40] = 1;
-        assert!(ownership(&black).iter().all(|&owner| owner == 1));
+        assert!(ownership(&black)[..black.points()]
+            .iter()
+            .all(|&owner| owner == 1));
         assert_eq!(area(&black), (81, 0));
 
         let mut shared = Board::new();

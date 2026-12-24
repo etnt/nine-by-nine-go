@@ -1,10 +1,11 @@
 # Nine by Nine
 
-Open `index.html` in a modern browser to play. The file contains the HTML, CSS, JavaScript, audio, and compiled Wasm. Wasm means WebAssembly, a browser format for compiled code. The game needs no server, install, model download, or network connection.
+Open `index.html` in a modern browser to play 9×9 or 13×13 Go. The file contains the HTML, CSS, JavaScript, audio, and compiled Wasm. Wasm means WebAssembly, a browser format for compiled code. The game needs no server, install, model download, or network connection.
 
 ## Play
 
 - You play Black by default. Choose White to let the computer open.
+- Choose 9×9 or 13×13 at the top. Changing size starts a new game.
 - Easy, Medium, and Hard use 600, 1800, and 4500 search simulations.
 - Click an intersection or use the arrow keys and Enter or Space.
 - P passes. U undoes your last turn. N starts a new game.
@@ -20,7 +21,7 @@ The Territory button runs 200 seeded simulated games from the current position. 
 
 After a normal game ends, the Analyze game button runs a post-game review in worker mode. It analyzes each of your moves and ranks the largest estimated drops. It still lists the largest drops when no single move reaches the 10-point threshold. Click a move to see the position before it with B for the engine choice and P for your move. Use Previous, Next, or Try from here to inspect or replay a position. The review shows progress and can be cancelled. Its win rates are estimates, not certain results.
 
-The Practice panel also loads twelve capture and life-and-death scenarios. They cover center groups, corner groups, side groups, and several eye-forming shapes. Load starts a preset. Retry restores its setup. Exit returns to a normal game. Scenario goals and results appear in the panel.
+The Practice panel also loads twelve 9×9 capture and life-and-death scenarios. They cover center groups, corner groups, side groups, and several eye-forming shapes. Load starts a preset. Retry restores its setup. Exit returns to a normal game. Scenario goals and results appear in the panel.
 
 Try it [here](https://etnt.github.io/nine-by-nine-go)
 
@@ -88,7 +89,7 @@ The interface includes responsive wood and stone rendering. It also includes key
 - `index.html` is the finished game. Open or share this file.
 - `src/template.html` contains the editable UI source and build placeholders.
 - `src/practice.js` contains pure practice-state helpers.
-- `src/scenarios.json` contains validated practice positions and goals.
+- `src/scenarios.json` contains validated 9×9 practice positions and goals.
 - `engine/src/` contains the Rust rules and MCTS engine.
 - `tests/scenarios_smoke.mjs` tests the scenario presets.
 - `tests/coach_smoke.mjs` checks coach calibration against real search reports.

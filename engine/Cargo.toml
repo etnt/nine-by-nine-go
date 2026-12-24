@@ -1,8 +1,8 @@
 [package]
 name = "go9x9"
-version = "1.3.0"
+version = "1.4.0"
 edition = "2021"
-description = "Self-contained 9x9 Go rules engine + MCTS AI for native and wasm32-unknown-unknown"
+description = "Self-contained 9x9 and 13x13 Go rules engine + MCTS AI for native and wasm32-unknown-unknown"
 
 [lib]
 name = "go9x9"

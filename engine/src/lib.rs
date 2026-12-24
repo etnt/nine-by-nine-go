@@ -15,7 +15,7 @@ mod zobrist;
 
 use std::sync::Mutex;
 
-use board::PASS;
+use board::MAX_POINTS;
 use game::Game;
 use rng::Rng;
 
@@ -24,7 +24,7 @@ use rng::Rng;
 static GAME: Mutex<Option<Game>> = Mutex::new(None);
 
 /// Stable storage for the latest on-demand liberty report.
-static LIBERTIES: Mutex<[u8; 81]> = Mutex::new([0; 81]);
+static LIBERTIES: Mutex<[u8; MAX_POINTS]> = Mutex::new([0; MAX_POINTS]);
 
 #[derive(Clone, Debug)]
 struct AnalysisChild {
@@ -151,20 +151,33 @@ fn current_position_hash() -> u64 {
     with_game(|g| zobrist::hash(&g.board))
 }
 
-/// Reset to a fresh game. `seed` is accepted for API symmetry; the game start
-/// is deterministic regardless (search randomness is seeded per genmove).
+/// Reset to a fresh 9x9 game.
 #[no_mangle]
 pub extern "C" fn go_reset(seed: u32) {
+    go_reset_size(seed, 9);
+}
+
+/// Reset to a fresh game with board size 9 or 13.
+/// `seed` is accepted for API symmetry; the game start is deterministic.
+#[no_mangle]
+pub extern "C" fn go_reset_size(seed: u32, size: i32) {
     clear_reports();
     let _ = seed;
+    let size = if size == 13 { 13 } else { 9 };
     let mut guard = match GAME.lock() {
         Ok(g) => g,
         Err(poisoned) => poisoned.into_inner(),
     };
-    *guard = Some(Game::new());
+    *guard = Some(Game::with_size(size));
 }
 
-/// Play a move: 0..=80 stone, 81 pass.
+/// Current board side length: 9 or 13.
+#[no_mangle]
+pub extern "C" fn go_board_size() -> i32 {
+    with_game(|g| g.board.side() as i32)
+}
+
+/// Play a move: a board point or the current pass value.
 /// Returns 1 on success, 0 if illegal, -1 if the game is already over.
 #[no_mangle]
 pub extern "C" fn go_play(mv: i32) -> i32 {
@@ -187,36 +200,38 @@ pub extern "C" fn go_genmove(simulations: u32, seed: u32) -> i32 {
             return -1;
         }
         let sims = simulations.max(1);
+        let pass = g.board.pass();
         let mv = mcts::search(&g.board, &g.history, sims, &mut Rng::new(seed));
-        if mv == PASS || g.play(mv) == 1 {
-            if mv == PASS {
-                g.play(PASS);
+        if mv == pass || g.play(mv) == 1 {
+            if mv == pass {
+                g.play(pass);
             }
             return mv;
         }
         // Fallback (should not trigger now that the search is superko-aware):
         // never fail silently into a pass while a legal stone move exists.
-        for cand in 0..81 {
+        for cand in 0..g.board.points() as i32 {
             if g.is_legal(cand) {
                 g.play(cand);
                 return cand;
             }
         }
-        g.play(PASS);
-        PASS
+        g.play(pass);
+        pass
     })
 }
 
-/// Pointer to exactly 81 bytes (0/1/2) in linear memory: the current board.
-/// The storage lives in a static, so the pointer stays valid for the
-/// lifetime of the module and can be read from JS after any call.
+/// Pointer to the current board bytes (0/1/2) in linear memory. The first
+/// `go_board_size() * go_board_size()` bytes are valid. The storage lives in
+/// game state and stays valid until the next game-state call.
 #[no_mangle]
 pub extern "C" fn go_board_ptr() -> *const u8 {
     with_game(|g| g.board.point.as_ptr())
 }
 
-/// Pointer to 81 liberty categories, recomputed without changing game state.
+/// Pointer to liberty categories, recomputed without changing game state.
 /// Values are 0 empty, 1 one liberty, 2 two liberties, 3 three or more.
+/// The first `go_board_size() * go_board_size()` bytes are valid.
 #[no_mangle]
 pub extern "C" fn go_liberties_ptr() -> *const u8 {
     let report = with_game(|g| g.board.liberty_report());
@@ -234,7 +249,7 @@ pub extern "C" fn go_turn() -> i32 {
     with_game(|g| g.board.to_move as i32)
 }
 
-/// Last move played (0..=80 stone, 81 pass), or -1 if none yet.
+/// Last move played (a board point or the current pass value), or -1 if none yet.
 #[no_mangle]
 pub extern "C" fn go_last_move() -> i32 {
     with_game(|g| g.board.last_move)
@@ -283,7 +298,7 @@ pub extern "C" fn go_margin_x2() -> i32 {
     with_game(|g| g.margin_x2)
 }
 
-/// 1 if `mv` (0..=80 stone or 81 pass) is legal right now, else 0.
+/// 1 if `mv` (board point or current pass value) is legal right now, else 0.
 #[no_mangle]
 pub extern "C" fn go_is_legal(mv: i32) -> i32 {
     with_game(|g| g.is_legal(mv) as i32)
@@ -509,7 +524,7 @@ pub extern "C" fn go_territory_white(index: i32) -> u32 {
 /// Engine version (semver major*100 + minor*10 + patch).
 #[no_mangle]
 pub extern "C" fn go_version() -> i32 {
-    130
+    140
 }
 
 #[cfg(test)]
@@ -523,7 +538,7 @@ mod tests {
     fn c_abi_full_contract() {
         // --- reset & version ---
         go_reset(0);
-        assert_eq!(go_version(), 130);
+        assert_eq!(go_version(), 140);
         assert_eq!(go_turn(), 1);
         assert_eq!(go_last_move(), -1);
         assert_eq!(go_move_number(), 0);
@@ -792,5 +807,25 @@ mod tests {
         assert_eq!(go_board_ptr(), p1, "pointer must survive a move");
         go_play(81);
         assert_eq!(go_board_ptr(), p1, "pointer must survive a pass");
+
+        // --- 13x13 mode: 169 points, pass 169 ---
+        go_reset_size(3, 13);
+        assert_eq!(go_board_size(), 13);
+        let board = unsafe { std::slice::from_raw_parts(go_board_ptr(), 169) };
+        assert!(board.iter().all(|&b| b == 0));
+        assert_eq!(go_is_legal(168), 1);
+        assert_eq!(go_is_legal(169), 1);
+        assert_eq!(go_is_legal(170), 0);
+        for &m in &[71, 84, 83, 169, 85, 169] {
+            assert_eq!(go_play(m), 1, "setup move {m}");
+        }
+        assert_eq!(go_play(97), 1);
+        assert_eq!(go_captures(1), 1);
+        let board = unsafe { std::slice::from_raw_parts(go_board_ptr(), 169) };
+        assert_eq!(board[84], 0);
+        assert_eq!(go_play(169), 1);
+        assert_eq!(go_play(169), 1);
+        assert_eq!(go_game_over(), 1);
+        assert_eq!(go_winner(), 1);
     }
 }

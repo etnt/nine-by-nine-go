@@ -328,6 +328,22 @@
     pointer-events: none;
   }
 
+  .board.size-13 .point {
+    width: 6.6%;
+    height: 6.6%;
+  }
+  .board.size-13 .point .hint-marker,
+  .board.size-13 .point .review-marker {
+    width: 20px;
+    height: 20px;
+    font-size: 9px;
+  }
+  .board.size-13 .point .liberty-marker {
+    width: 13px;
+    height: 13px;
+    font-size: 7px;
+  }
+
   .point .stone { opacity: 0; }
 
   .point.black .stone {
@@ -1053,7 +1069,7 @@
         </div>
         <div>
           <h1>Nine by Nine</h1>
-          <p>9×9 Go · local engine</p>
+          <p>9×9 and 13×13 Go · local engine</p>
         </div>
       </div>
       <div class="top-actions">
@@ -1131,6 +1147,20 @@
             <button type="button" class="btn" id="passBtn" aria-keyshortcuts="P" disabled>Pass</button>
             <button type="button" class="btn" id="undoBtn" aria-keyshortcuts="U" disabled>Undo</button>
           </div>
+
+          <fieldset>
+            <legend>Board</legend>
+            <div class="segmented">
+              <label>
+                <input type="radio" name="size" value="9" checked autocomplete="off">
+                <span class="seg">9×9</span>
+              </label>
+              <label>
+                <input type="radio" name="size" value="13" autocomplete="off">
+                <span class="seg">13×13</span>
+              </label>
+            </div>
+          </fieldset>
 
           <fieldset>
             <legend>Difficulty</legend>
@@ -1242,7 +1272,7 @@
 
   <dialog class="help-dialog" id="helpDialog" aria-labelledby="helpTitle">
     <div class="help-head">
-      <h2 id="helpTitle">How to play 9×9 Go</h2>
+      <h2 id="helpTitle">How to play Go</h2>
       <button type="button" class="btn icon ghost" id="helpClose" aria-label="Close rules">
         <svg class="icon-stroke" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
           <path d="M6 6l12 12M18 6L6 18"/>
@@ -1291,7 +1321,9 @@ __PRACTICE_JS__
   var SIZE = 9;
   var N = SIZE * SIZE;
   var PASS = N;
-  var COLS = 'ABCDEFGHJ';
+  var COLS_9 = 'ABCDEFGHJ';
+  var COLS_13 = 'ABCDEFGHJKLMN';
+  var COLS = COLS_9;
   var PAD_PCT = 9.8;
   var PAD_SVG = 98;
 
@@ -1320,6 +1352,13 @@ __PRACTICE_JS__
      ============================================================ */
 
   function $(id) { return document.getElementById(id); }
+
+  function setBoardConstants(size) {
+    SIZE = size === 13 ? 13 : 9;
+    N = SIZE * SIZE;
+    PASS = N;
+    COLS = SIZE === 13 ? COLS_13 : COLS_9;
+  }
 
   function coordName(i) {
     if (i === PASS) return 'Pass';
@@ -1395,13 +1434,19 @@ __PRACTICE_JS__
       return hex32(hi) + hex32(lo);
     }
 
+    function pointCount() {
+      var side = wasm.go_board_size() | 0;
+      return side * side;
+    }
+
     function boardArray() {
       var mem = wasm.memory;
       if (!mem) throw new Error('Engine memory is not exported');
       var ptr = wasm.go_board_ptr() >>> 0;
-      var view = new Uint8Array(mem.buffer, ptr, 81);
-      var out = new Array(81);
-      for (var i = 0; i < 81; i++) out[i] = view[i];
+      var count = pointCount();
+      var view = new Uint8Array(mem.buffer, ptr, count);
+      var out = new Array(count);
+      for (var i = 0; i < count; i++) out[i] = view[i];
       return out;
     }
 
@@ -1409,15 +1454,17 @@ __PRACTICE_JS__
       var mem = wasm.memory;
       if (!mem) throw new Error('Engine memory is not exported');
       var ptr = wasm.go_liberties_ptr() >>> 0;
-      var view = new Uint8Array(mem.buffer, ptr, 81);
-      var out = new Array(81);
-      for (var i = 0; i < 81; i++) out[i] = view[i];
+      var count = pointCount();
+      var view = new Uint8Array(mem.buffer, ptr, count);
+      var out = new Array(count);
+      for (var i = 0; i < count; i++) out[i] = view[i];
       return out;
     }
 
     function legalArray(over) {
-      var out = new Array(81);
-      for (var i = 0; i < 81; i++) {
+      var count = pointCount();
+      var out = new Array(count);
+      for (var i = 0; i < count; i++) {
         out[i] = over ? 0 : (wasm.go_is_legal(i) ? 1 : 0);
       }
       return out;
@@ -1468,7 +1515,8 @@ __PRACTICE_JS__
       if (wasm.go_territory_move_number() < 0) return null;
       var black = [];
       var white = [];
-      for (var point = 0; point < 81; point++) {
+      var count = pointCount();
+      for (var point = 0; point < count; point++) {
         black.push(wasm.go_territory_black(point) >>> 0);
         white.push(wasm.go_territory_white(point) >>> 0);
       }
@@ -1483,7 +1531,9 @@ __PRACTICE_JS__
     }
 
     return {
-      reset: function (seed) { wasm.go_reset(seed >>> 0); },
+      reset: function (seed, size) {
+        wasm.go_reset_size(seed >>> 0, size === 13 ? 13 : 9);
+      },
       play: function (mv) { return wasm.go_play(mv | 0) | 0; },
       genmove: function (sims, seed) { return wasm.go_genmove(sims >>> 0, seed >>> 0) | 0; },
       analyze: function (sims, seed) {
@@ -1544,7 +1594,7 @@ __PRACTICE_JS__
         var result;
         switch (msg.method) {
           case 'reset':
-            ops.reset(args[0] >>> 0);
+            ops.reset(args[0] >>> 0, args[1]);
             result = ops.state();
             break;
           case 'play':
@@ -1793,7 +1843,7 @@ __PRACTICE_JS__
 
     switch (method) {
       case 'reset':
-        ops.reset(args[0] >>> 0);
+        ops.reset(args[0] >>> 0, args[1]);
         return ops.state();
       case 'play':
         return { result: ops.play(args[0] | 0), snapshot: ops.state() };
@@ -1995,6 +2045,8 @@ __PRACTICE_JS__
     initialTurn: 1,
     scenarioStart: null,
     scenarioResult: '',
+    normalBoardSize: 9,
+    boardSize: 9,
     normalHumanColor: 1,
     normalDifficulty: 1,
     snap: null,
@@ -2130,6 +2182,31 @@ __PRACTICE_JS__
     return PAD_PCT + index * (100 - 2 * PAD_PCT) / (SIZE - 1);
   }
 
+  var renderedBoardSize = 0;
+
+  function applyBoardSize(size, force) {
+    var next = size === 13 ? 13 : 9;
+    setBoardConstants(next);
+    state.boardSize = next;
+    if (!force && renderedBoardSize === next) return;
+    renderedBoardSize = next;
+    state.cursor = Math.floor(N / 2);
+    state.hover = -1;
+    if (!refs.board) return;
+    refs.board.classList.toggle('size-13', next === 13);
+    refs.board.setAttribute('aria-label',
+      'Go board, ' + next + ' by ' + next +
+      '. Use arrow keys to move and Enter or Space to place a stone.');
+    refs.grid.textContent = '';
+    for (var i = 0; i < refs.points.length; i++) {
+      if (refs.points[i] && refs.points[i].parentNode) {
+        refs.points[i].parentNode.removeChild(refs.points[i]);
+      }
+    }
+    buildGrid();
+    buildBoard();
+  }
+
   function buildGrid() {
     var svg = refs.grid;
     var NS = 'http://www.w3.org/2000/svg';
@@ -2161,19 +2238,21 @@ __PRACTICE_JS__
 
     var hoshi = document.createElementNS(NS, 'g');
     hoshi.setAttribute('fill', 'rgba(48, 28, 10, 0.82)');
-    var stars = [[2, 2], [6, 2], [4, 4], [2, 6], [6, 6]];
+    var stars = SIZE === 13
+      ? [[3, 3], [9, 3], [6, 6], [3, 9], [9, 9]]
+      : [[2, 2], [6, 2], [4, 4], [2, 6], [6, 6]];
     for (i = 0; i < stars.length; i++) {
       el = document.createElementNS(NS, 'circle');
       el.setAttribute('cx', String(PAD_SVG + stars[i][0] * step));
       el.setAttribute('cy', String(PAD_SVG + stars[i][1] * step));
-      el.setAttribute('r', '7');
+      el.setAttribute('r', SIZE === 13 ? '6' : '7');
       hoshi.appendChild(el);
     }
     svg.appendChild(hoshi);
 
     var coords = document.createElementNS(NS, 'g');
     coords.setAttribute('fill', 'rgba(74, 45, 18, 0.62)');
-    coords.setAttribute('font-size', '30');
+    coords.setAttribute('font-size', SIZE === 13 ? '22' : '30');
     coords.setAttribute('font-weight', '600');
     coords.setAttribute('text-anchor', 'middle');
 
@@ -2458,12 +2537,14 @@ __PRACTICE_JS__
     refs.undoBtn.disabled = !(state.engineReady && !state.busy && !postmortemBusy &&
       undoL >= 0 && undoL < state.moves.length);
 
-    var radios = document.querySelectorAll('input[name="difficulty"], input[name="color"]');
+    var radios = document.querySelectorAll('input[name="size"], input[name="difficulty"], input[name="color"]');
     for (var r = 0; r < radios.length; r++) {
       radios[r].disabled = !state.engineReady || !!state.scenario;
       radios[r].checked = radios[r].name === 'color'
         ? Number(radios[r].value) === state.humanColor
-        : Number(radios[r].value) === state.difficulty;
+        : radios[r].name === 'size'
+          ? Number(radios[r].value) === state.boardSize
+          : Number(radios[r].value) === state.difficulty;
     }
 
     /* result */
@@ -2564,7 +2645,10 @@ __PRACTICE_JS__
     if (!state.scenario) {
       state.normalHumanColor = state.humanColor;
       state.normalDifficulty = state.difficulty;
+      state.normalBoardSize = state.boardSize;
     }
+    state.boardSize = 9;
+    applyBoardSize(9);
     state.scenario = scenario;
     state.setupMoves = scenario.setupMoves.slice();
     state.initialTurn = initialTurn;
@@ -3254,7 +3338,7 @@ __PRACTICE_JS__
     await nextPaint();
 
     try {
-      await engine.call('reset', [randomSeed()], 20000);
+      await engine.call('reset', [randomSeed(), state.boardSize], 20000);
       if (token !== pm.token || g !== state.gen) return;
       for (var i = 0; i < pm.gameMoves.length; i++) {
         if (token !== pm.token || g !== state.gen) return;
@@ -3687,7 +3771,7 @@ __PRACTICE_JS__
       if (g !== state.gen) return;
     }
 
-    await engine.call('reset', [randomSeed()], 20000);
+    await engine.call('reset', [randomSeed(), state.boardSize], 20000);
     if (g !== state.gen) return;
 
     for (var i = 0; i < allMoves.length; i++) {
@@ -3716,7 +3800,9 @@ __PRACTICE_JS__
     if (state.scenario) {
       state.humanColor = state.normalHumanColor;
       state.difficulty = state.normalDifficulty;
+      state.boardSize = state.normalBoardSize;
     }
+    applyBoardSize(state.boardSize);
     state.scenario = null;
     state.setupMoves = [];
     state.initialTurn = 1;
@@ -4044,6 +4130,20 @@ __PRACTICE_JS__
     newGame();
   }
 
+  function setBoardSize(value) {
+    if (state.scenario) { render(); return; }
+    var size = value === 13 ? 13 : 9;
+    if (state.boardSize === size) return;
+    if (mainSearchPending()) {
+      refuseDuringMainSearch('change board size');
+      render();
+      return;
+    }
+    state.normalBoardSize = size;
+    state.boardSize = size;
+    newGame();
+  }
+
   function setDifficulty(value) {
     if (state.scenario) { render(); return; }
     if (state.difficulty === value) return;
@@ -4162,6 +4262,13 @@ __PRACTICE_JS__
       if (ev.target === refs.helpDialog) closeHelp();
     });
 
+    var sizeInputs = document.querySelectorAll('input[name="size"]');
+    for (var s = 0; s < sizeInputs.length; s++) {
+      sizeInputs[s].addEventListener('change', function (ev) {
+        if (ev.target.checked) setBoardSize(Number(ev.target.value));
+      });
+    }
+
     var diffInputs = document.querySelectorAll('input[name="difficulty"]');
     for (var d = 0; d < diffInputs.length; d++) {
       diffInputs[d].addEventListener('change', function (ev) {
@@ -4252,8 +4359,7 @@ __PRACTICE_JS__
   function boot() {
     cacheRefs();
     buildScenarioPicker();
-    buildGrid();
-    buildBoard();
+    applyBoardSize(state.boardSize, true);
     bindUI();
     armAudio();
     render();
