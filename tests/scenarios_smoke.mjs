@@ -190,6 +190,32 @@ for (const scenario of scenarios) {
     const failed = snapshot();
     assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
   }
+
+  if (scenario.id === 'make-two-eyes-side') {
+    assert.equal(Practice.countEyes(start.board, scenario.goal.points, 1), 1);
+    playAll([6]);
+    const formed = snapshot();
+    assert.equal(Practice.countEyes(formed.board, scenario.goal.points, 1), 2);
+    assert.equal(Practice.evaluateScenario(scenario.goal, formed, start, 1), 'success');
+
+    const retryStart = loadSetup(scenario);
+    playAll([81]);
+    const failed = snapshot();
+    assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
+  }
+
+  if (scenario.id === 'split-three-point-eye-space') {
+    assert.equal(Practice.countEyes(start.board, scenario.goal.points, 1), 1);
+    playAll([3]);
+    const formed = snapshot();
+    assert.equal(Practice.countEyes(formed.board, scenario.goal.points, 1), 3);
+    assert.equal(Practice.evaluateScenario(scenario.goal, formed, start, 1), 'success');
+
+    const retryStart = loadSetup(scenario);
+    playAll([81]);
+    const failed = snapshot();
+    assert.equal(Practice.evaluateScenario(scenario.goal, failed, retryStart, 1), 'failure');
+  }
 }
 
 console.log(`Scenario smoke test passed (${scenarios.length} scenarios).`);

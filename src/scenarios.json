@@ -138,5 +138,33 @@
     "expectedCaptures": [0, 0],
     "expectedPasses": 0,
     "expectedMoveNumber": 2
+  },
+  {
+    "id": "make-two-eyes-side",
+    "title": "Make two eyes along the side",
+    "instructions": "Play Black. Split the empty space to make two eyes in one move.",
+    "setupMoves": [7, 81, 17, 81, 16, 81, 5, 81, 14, 81, 24, 81, 23, 81],
+    "humanColor": 1,
+    "simulations": 600,
+    "goal": { "type": "eyes", "color": 1, "points": [8, 6, 15], "minEyes": 2, "turns": 1 },
+    "expectedBoard": ".....b.b......b.bb.....bb........................................................",
+    "expectedTurn": 1,
+    "expectedCaptures": [0, 0],
+    "expectedPasses": 1,
+    "expectedMoveNumber": 14
+  },
+  {
+    "id": "split-three-point-eye-space",
+    "title": "Split a three-point eye space",
+    "instructions": "Play Black. Play the vital point to make two eyes in one move.",
+    "setupMoves": [1, 81, 9, 81, 10, 81, 11, 81, 12, 81, 13, 81, 14, 81, 5, 81],
+    "humanColor": 1,
+    "simulations": 600,
+    "goal": { "type": "eyes", "color": 1, "points": [0, 2, 3, 4], "minEyes": 2, "turns": 1 },
+    "expectedBoard": ".b...b...bbbbbb..................................................................",
+    "expectedTurn": 1,
+    "expectedCaptures": [0, 0],
+    "expectedPasses": 1,
+    "expectedMoveNumber": 16
   }
 ]
