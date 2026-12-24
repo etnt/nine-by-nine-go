@@ -2194,6 +2194,13 @@
         for (var i = 0; i < notes.length; i++) {
           tone(c, { freq: notes[i], dur: 0.55, gain: 0.05, type: 'sine', delay: i * 0.1 });
         }
+      },
+
+      coach: function () {
+        var c = live();
+        if (!c) return;
+        tone(c, { freq: 659.25, dur: 0.16, gain: 0.045, type: 'sine' });
+        tone(c, { freq: 880, dur: 0.24, gain: 0.04, type: 'sine', delay: 0.11 });
       }
     };
   })();
@@ -3163,6 +3170,7 @@
       afterMoveCount: state.moves.length,
       detailsVisible: false
     };
+    sfx.coach();
     setStatusSub('Move review available in the Practice panel.');
     announce('Move review available. The engine prefers another move.');
   }
