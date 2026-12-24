@@ -18,6 +18,8 @@ The optional move-review coach analyzes before your turn and runs a follow-up se
 
 The Territory button runs 200 seeded simulated games from the current position. It shades each point by estimated Black or White ownership. Shared regions stay neutral. The heatmap is an estimate, not dead-stone detection or a final score. The engine does not change. You can hide or cancel the estimate. The estimate summary appears in the game status area.
 
+After a normal game ends, the Analyze game button runs a post-game review in worker mode. It analyzes each of your moves and ranks the largest estimated drops. It still lists the largest drops when no single move reaches the 10-point threshold. Click a move to see the position before it with B for the engine choice and P for your move. Use Previous, Next, or Try from here to inspect or replay a position. The review shows progress and can be cancelled. Its win rates are estimates, not certain results.
+
 The Practice panel also loads twelve capture and life-and-death scenarios. They cover center groups, corner groups, side groups, and several eye-forming shapes. Load starts a preset. Retry restores its setup. Exit returns to a normal game. Scenario goals and results appear in the panel.
 
 Try it [here](https://etnt.github.io/nine-by-nine-go)
@@ -56,7 +58,7 @@ node tests/scenarios_smoke.mjs
 node tests/coach_smoke.mjs
 ```
 
-The Rust suite covers captures, suicide, ko, superko, scoring, and deterministic search. It also covers PUCT, RAVE, practice analysis, liberty reports, and complete AI self-play. The Node smoke test reads the Wasm from the final HTML. It checks the C ABI, non-mutating analysis, and a complete AI-vs-AI game. The practice-state test covers request tokens, candidate ranking, visit thresholds, estimate formatting, and scenario goals. The scenario smoke test checks every setup and complete solution or failure path against the final Wasm.
+The Rust suite covers captures, suicide, ko, superko, scoring, and deterministic search. It also covers PUCT, RAVE, practice analysis, liberty reports, and complete AI self-play. The Node smoke test reads the Wasm from the final HTML. It checks the C ABI, non-mutating analysis, and a complete AI-vs-AI game. The practice-state test covers request tokens, candidate ranking, visit thresholds, estimate formatting, post-game mistake ranking, and scenario goals. The scenario smoke test checks every setup and complete solution or failure path against the final Wasm.
 
 ## Publish to GitHub Pages
 

@@ -434,6 +434,37 @@
     color: var(--amber-ink);
   }
 
+  .point .review-marker {
+    inset: 50% auto auto 50%;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 25px;
+    height: 25px;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--amber-soft);
+    border-radius: 50%;
+    background: rgba(23, 19, 15, 0.94);
+    color: var(--amber-soft);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    opacity: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+  .point .review-marker.on { opacity: 1; }
+  .point .review-marker.best {
+    background: var(--amber-soft);
+    color: var(--amber-ink);
+  }
+  .point .review-marker.played {
+    border-color: var(--red);
+    background: var(--red);
+    color: #17130f;
+  }
+
   .point.libs-1 .stone { outline: 2px solid var(--red); outline-offset: 1px; }
   .point.libs-2 .stone { outline: 2px dashed var(--amber-soft); outline-offset: 1px; }
   .point .liberty-marker {
@@ -800,6 +831,41 @@
   .coach-review p { margin-bottom: 8px; color: var(--muted); font-size: 12px; }
   .coach-review .practice-actions { margin-top: 8px; }
   .coach-review .btn { min-height: 38px; padding: 8px 10px; font-size: 12px; }
+  .postmortem-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .postmortem-start .btn { flex: 1; min-height: 38px; padding: 8px 10px; font-size: 12px; }
+  .postmortem-note, .postmortem-status, .postmortem-detail {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .postmortem-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .postmortem-panel[hidden], #postmortemCancelBtn[hidden], #postmortemPrevBtn[hidden],
+  #postmortemNextBtn[hidden], #postmortemRetryBtn[hidden], #postmortemExitBtn[hidden],
+  #postmortemProgress[hidden], #postmortemList[hidden] { display: none; }
+  .postmortem-progress { width: 100%; height: 8px; margin-top: 8px; accent-color: var(--amber); }
+  .postmortem-detail { color: var(--text); }
+  .postmortem-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .postmortem-actions .btn { flex: 1; min-height: 36px; padding: 7px 9px; font-size: 12px; }
+  .postmortem-list { display: grid; gap: 6px; margin: 10px 0 0; padding-left: 22px; }
+  .postmortem-list li::marker { color: var(--amber-soft); font-weight: 700; }
+  .postmortem-item {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .postmortem-item:hover, .postmortem-item:focus-visible { border-color: var(--amber-soft); }
+  .postmortem-item[aria-current="true"] {
+    border-color: var(--amber-soft);
+    background: rgba(243, 207, 148, 0.12);
+  }
   .scenario-label { display: block; margin-top: 14px; color: var(--dim); font-size: 11px; }
   .scenario-select {
     width: 100%;
@@ -1015,6 +1081,7 @@
                 <p id="resultSub"></p>
                 <div class="result-actions">
                   <button type="button" class="btn primary" id="rematchBtn">Rematch</button>
+                  <button type="button" class="btn ghost" id="analyzeResultBtn">Analyze game</button>
                   <button type="button" class="btn ghost" id="dismissBtn">View board</button>
                 </div>
               </div>
@@ -1135,6 +1202,23 @@
               <button type="button" class="btn ghost" id="coachDismissBtn">Dismiss</button>
             </div>
           </div>
+          <div class="postmortem-start">
+            <button type="button" class="btn" id="gameReviewBtn" disabled>Analyze game</button>
+            <button type="button" class="btn ghost" id="postmortemCancelBtn" hidden>Cancel analysis</button>
+          </div>
+          <p class="postmortem-note" id="postmortemNote">Finish a normal game to analyze your moves.</p>
+          <div class="postmortem-panel" id="postmortemPanel" hidden>
+            <p class="postmortem-status" id="postmortemStatus"></p>
+            <progress class="postmortem-progress" id="postmortemProgress" max="1" value="0" hidden></progress>
+            <p class="postmortem-detail" id="postmortemDetail" hidden></p>
+            <div class="postmortem-actions" id="postmortemNav" hidden>
+              <button type="button" class="btn ghost" id="postmortemPrevBtn" hidden>Previous</button>
+              <button type="button" class="btn ghost" id="postmortemNextBtn" hidden>Next</button>
+              <button type="button" class="btn" id="postmortemRetryBtn" hidden>Try from here</button>
+              <button type="button" class="btn ghost" id="postmortemExitBtn" hidden>Exit review</button>
+            </div>
+            <ol class="postmortem-list" id="postmortemList" hidden></ol>
+          </div>
           <label class="scenario-label" for="scenarioSelect">Scenario</label>
           <select class="scenario-select" id="scenarioSelect" disabled></select>
           <div class="practice-actions scenario-actions">
@@ -1222,6 +1306,9 @@ __PRACTICE_JS__
   var HINT_SIMULATIONS = 1800;
   var COACH_SIMULATIONS = 1800;
   var COACH_THRESHOLD = 1000;
+  var POSTMORTEM_SIMULATIONS = 1200;
+  var POSTMORTEM_THRESHOLD = 1000;
+  var POSTMORTEM_MIN_DROP = 50;
   var TERRITORY_SIMULATIONS = 200;
   var PRACTICE_SCENARIOS = __SCENARIOS_JSON__;
 
@@ -1921,6 +2008,21 @@ __PRACTICE_JS__
     cursor: 40,
     hover: -1,
     muted: false,
+    postmortem: {
+      running: false,
+      active: false,
+      token: 0,
+      gameMoves: [],
+      humanColor: 1,
+      originalSnap: null,
+      results: [],
+      mistakes: [],
+      selected: -1,
+      progress: 0,
+      total: 0,
+      currentMove: 0,
+      error: ''
+    },
     practice: {
       hintPending: false,
       hintReport: null,
@@ -1942,7 +2044,7 @@ __PRACTICE_JS__
   };
 
   var engine = new Engine();
-  var refs = { points: [], ghosts: [], hints: [], libertyMarkers: [], territoryShades: [] };
+  var refs = { points: [], ghosts: [], hints: [], reviewMarkers: [], libertyMarkers: [], territoryShades: [] };
   var announceTimer = null;
   var announceText = '';
 
@@ -2002,6 +2104,20 @@ __PRACTICE_JS__
     refs.coachDetailsBtn = $('coachDetailsBtn');
     refs.coachUndoBtn = $('coachUndoBtn');
     refs.coachDismissBtn = $('coachDismissBtn');
+    refs.gameReviewBtn = $('gameReviewBtn');
+    refs.postmortemCancelBtn = $('postmortemCancelBtn');
+    refs.postmortemNote = $('postmortemNote');
+    refs.postmortemPanel = $('postmortemPanel');
+    refs.postmortemStatus = $('postmortemStatus');
+    refs.postmortemProgress = $('postmortemProgress');
+    refs.postmortemDetail = $('postmortemDetail');
+    refs.postmortemNav = $('postmortemNav');
+    refs.postmortemPrevBtn = $('postmortemPrevBtn');
+    refs.postmortemNextBtn = $('postmortemNextBtn');
+    refs.postmortemRetryBtn = $('postmortemRetryBtn');
+    refs.postmortemExitBtn = $('postmortemExitBtn');
+    refs.postmortemList = $('postmortemList');
+    refs.analyzeResultBtn = $('analyzeResultBtn');
     refs.territoryBtn = $('territoryBtn');
     refs.territoryCancelBtn = $('territoryCancelBtn');
     refs.territoryPanel = $('territoryPanel');
@@ -2082,6 +2198,7 @@ __PRACTICE_JS__
     refs.points = [];
     refs.ghosts = [];
     refs.hints = [];
+    refs.reviewMarkers = [];
     refs.libertyMarkers = [];
     refs.territoryShades = [];
 
@@ -2108,6 +2225,9 @@ __PRACTICE_JS__
       var hint = document.createElement('span');
       hint.className = 'hint-marker';
       hint.setAttribute('aria-hidden', 'true');
+      var reviewMarker = document.createElement('span');
+      reviewMarker.className = 'review-marker';
+      reviewMarker.setAttribute('aria-hidden', 'true');
       var liberty = document.createElement('span');
       liberty.className = 'liberty-marker';
       liberty.setAttribute('aria-hidden', 'true');
@@ -2117,11 +2237,13 @@ __PRACTICE_JS__
       btn.appendChild(ghost);
       btn.appendChild(marker);
       btn.appendChild(hint);
+      btn.appendChild(reviewMarker);
       btn.appendChild(liberty);
 
       refs.points.push(btn);
       refs.ghosts.push(ghost);
       refs.hints.push(hint);
+      refs.reviewMarkers.push(reviewMarker);
       refs.libertyMarkers.push(liberty);
       refs.territoryShades.push(territoryShade);
       frag.appendChild(btn);
@@ -2188,6 +2310,7 @@ __PRACTICE_JS__
     var last = s ? s.lastMove | 0 : -1;
     var hints = currentHintCandidates();
     var territory = currentTerritoryReport();
+    var review = currentPostmortemMistake();
 
     /* stones, last-move marker, labels */
     for (var i = 0; i < N; i++) {
@@ -2203,6 +2326,24 @@ __PRACTICE_JS__
       el.classList.toggle('last', (isBlack || isWhite) && i === last);
       el.classList.toggle('libs-1', liberty === 1);
       el.classList.toggle('libs-2', liberty === 2);
+      var reviewMarker = refs.reviewMarkers[i];
+      var reviewClass = 'review-marker';
+      var reviewText = '';
+      var reviewLabel = '';
+      if (review) {
+        if (Number(review.bestMove) === i) {
+          reviewClass += ' on best';
+          reviewText = 'B';
+          reviewLabel = 'best move';
+        }
+        if (Number(review.chosenMove) === i) {
+          reviewClass += ' on played';
+          reviewText = 'P';
+          reviewLabel = reviewLabel ? 'best and played move' : 'played move';
+        }
+      }
+      if (reviewMarker.className !== reviewClass) reviewMarker.className = reviewClass;
+      if (reviewMarker.textContent !== reviewText) reviewMarker.textContent = reviewText;
       var libertyMarker = refs.libertyMarkers[i];
       var libertyClass = 'liberty-marker' + (liberty ? ' on' : '');
       if (libertyMarker.className !== libertyClass) libertyMarker.className = libertyClass;
@@ -2218,6 +2359,7 @@ __PRACTICE_JS__
             Practice.formatWinRate(hints[h].winRate);
         }
       }
+      if (reviewLabel) label += ', review: ' + reviewLabel;
       if (liberty) label += ', ' + Practice.libertyLabel(liberty);
       if (territory) {
         var territoryPoint = Practice.territoryPoint(territory, i);
@@ -2250,6 +2392,11 @@ __PRACTICE_JS__
       line = 'Engine unavailable';
     } else if (!state.engineReady) {
       line = 'Loading engine…';
+    } else if (state.postmortem.running) {
+      line = 'Analyzing game';
+      thinking = true;
+    } else if (state.postmortem.active) {
+      line = 'Post-game review';
     } else if (state.scenarioResult) {
       line = state.scenarioResult === 'success' ? 'Scenario complete' : 'Scenario failed';
     } else if (over) {
@@ -2296,17 +2443,20 @@ __PRACTICE_JS__
       'Scenario · ' + state.scenario.simulations + ' sims' : DIFFICULTY[state.difficulty].label;
 
     /* buttons */
-    var humanTurn = !!(s && !s.over && s.turn === human && !state.scenarioResult);
+    var postmortemBusy = state.postmortem.running || state.postmortem.active;
+    var humanTurn = !!(s && !s.over && s.turn === human && !state.scenarioResult && !postmortemBusy);
     renderHints(hints, humanTurn);
     renderTactical();
     renderScenario();
     renderCoach();
+    renderPostmortem();
     renderTerritory(humanTurn);
     refs.newBtn.disabled = !state.engineReady;
     refs.passBtn.disabled = !(state.engineReady && humanTurn && !state.thinking &&
       !state.busy && !state.practice.hintPending);
     var undoL = undoLength(state.moves.length);
-    refs.undoBtn.disabled = !(state.engineReady && !state.busy && undoL >= 0 && undoL < state.moves.length);
+    refs.undoBtn.disabled = !(state.engineReady && !state.busy && !postmortemBusy &&
+      undoL >= 0 && undoL < state.moves.length);
 
     var radios = document.querySelectorAll('input[name="difficulty"], input[name="color"]');
     for (var r = 0; r < radios.length; r++) {
@@ -2324,8 +2474,8 @@ __PRACTICE_JS__
         if (refs.resultSub.textContent !== info2.sub) refs.resultSub.textContent = info2.sub;
       }
     }
-    refs.result.hidden = !(over && !state.dismissed && !state.scenario);
-    refs.showResultBtn.hidden = !(over && state.dismissed && !state.scenario);
+    refs.result.hidden = !(over && !state.dismissed && !state.scenario && !postmortemBusy);
+    refs.showResultBtn.hidden = !(over && state.dismissed && !state.scenario && !postmortemBusy);
 
     if (state.muted !== refs.soundBtn.classList.contains('muted')) {
       refs.soundBtn.classList.toggle('muted', state.muted);
@@ -2407,8 +2557,10 @@ __PRACTICE_JS__
       return;
     }
 
+    var postmortemRunning = state.postmortem.running;
+    invalidatePostmortem();
     var g = ++state.gen;
-    var cancelSearch = state.thinking || state.searchStuck || state.practice.hintPending;
+    var cancelSearch = state.thinking || state.searchStuck || state.practice.hintPending || postmortemRunning;
     if (!state.scenario) {
       state.normalHumanColor = state.humanColor;
       state.normalDifficulty = state.difficulty;
@@ -2646,6 +2798,7 @@ __PRACTICE_JS__
   async function toggleTerritory() {
     var practice = state.practice;
     var snap = state.snap;
+    if (state.postmortem.running || state.postmortem.active) return;
     if (!state.engineReady || !snap || snap.over || state.scenarioResult || state.thinking || state.busy) return;
     if (snap.turn !== state.humanColor || practice.hintPending) return;
 
@@ -2865,6 +3018,357 @@ __PRACTICE_JS__
     announce('Move review available. The engine prefers another move.');
   }
 
+  function currentPostmortemMistake() {
+    var pm = state.postmortem;
+    if (!pm.active || pm.selected < 0 || !pm.mistakes[pm.selected]) return null;
+    return pm.mistakes[pm.selected];
+  }
+
+  function invalidatePostmortem() {
+    var pm = state.postmortem;
+    pm.token++;
+    pm.running = false;
+    pm.active = false;
+    pm.gameMoves = [];
+    pm.originalSnap = null;
+    pm.results = [];
+    pm.mistakes = [];
+    pm.selected = -1;
+    pm.progress = 0;
+    pm.total = 0;
+    pm.currentMove = 0;
+    pm.error = '';
+    return pm;
+  }
+
+  function renderPostmortem() {
+    var pm = state.postmortem;
+    var canAnalyze = !!(state.engineReady && state.snap && state.snap.over &&
+      !state.scenario && engine.mode === 'worker' && !pm.running && !pm.active);
+    refs.gameReviewBtn.disabled = !canAnalyze;
+    refs.gameReviewBtn.hidden = pm.running;
+    refs.analyzeResultBtn.disabled = !canAnalyze;
+    refs.postmortemCancelBtn.hidden = !pm.running;
+    refs.postmortemCancelBtn.disabled = engine.mode !== 'worker';
+
+    if (pm.running) {
+      refs.postmortemNote.textContent = 'Analyzing your moves. You can keep watching the board.';
+    } else if (pm.active) {
+      refs.postmortemNote.textContent = 'Select a move from the list to inspect it.';
+    } else if (state.scenario) {
+      refs.postmortemNote.textContent = 'Post-game analysis is not available in scenarios.';
+    } else if (engine.mode !== 'worker') {
+      refs.postmortemNote.textContent = 'Post-game analysis requires worker mode.';
+    } else if (state.snap && state.snap.over) {
+      refs.postmortemNote.textContent = 'Analyze the finished game to find the largest estimated mistakes.';
+    } else {
+      refs.postmortemNote.textContent = 'Finish a normal game to analyze your moves.';
+    }
+
+    var showPanel = pm.running || pm.active || !!pm.error;
+    refs.postmortemPanel.hidden = !showPanel;
+    refs.postmortemProgress.hidden = !pm.running;
+    if (pm.running) {
+      refs.postmortemProgress.max = Math.max(1, pm.total);
+      refs.postmortemProgress.value = Math.min(pm.progress, pm.total || 1);
+      refs.postmortemStatus.textContent = 'Analyzing game move ' + pm.currentMove +
+        ' · ' + pm.progress + ' of ' + pm.total + ' player moves done.';
+    } else if (pm.error) {
+      refs.postmortemStatus.textContent = pm.error;
+    } else if (pm.active && pm.mistakes.length) {
+      var topDrop = Number(pm.mistakes[0].drop) / 100;
+      if (Number(pm.mistakes[0].drop) >= POSTMORTEM_THRESHOLD) {
+        refs.postmortemStatus.textContent = pm.mistakes.length + ' move' +
+          (pm.mistakes.length === 1 ? '' : 's') + ' crossed the ' +
+          (POSTMORTEM_THRESHOLD / 100) + '-point drop threshold. These are engine estimates.';
+      } else {
+        refs.postmortemStatus.textContent = 'No move lost ' +
+          (POSTMORTEM_THRESHOLD / 100) + ' points. The largest estimated drop was ' +
+          topDrop.toFixed(1) + ' points. Showing the largest drops.';
+      }
+    } else if (pm.active) {
+      refs.postmortemStatus.textContent = 'No move had enough search data to compare. These are engine estimates.';
+    } else {
+      refs.postmortemStatus.textContent = '';
+    }
+
+    refs.postmortemList.textContent = '';
+    if (pm.active && pm.mistakes.length) {
+      refs.postmortemList.hidden = false;
+      for (var i = 0; i < pm.mistakes.length; i++) {
+        (function (index) {
+          var entry = pm.mistakes[index];
+          var li = document.createElement('li');
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'postmortem-item';
+          btn.setAttribute('aria-current', index === pm.selected ? 'true' : 'false');
+          btn.textContent = 'Move ' + entry.ply + ' · you ' + coordName(entry.chosenMove) +
+            ' · best ' + coordName(entry.bestMove) + ' · ' +
+            (Number(entry.drop) / 100).toFixed(1) + '-point drop';
+          btn.addEventListener('click', function () { selectPostmortem(index); });
+          li.appendChild(btn);
+          refs.postmortemList.appendChild(li);
+        })(i);
+      }
+    } else {
+      refs.postmortemList.hidden = true;
+    }
+
+    var selected = currentPostmortemMistake();
+    if (selected) {
+      refs.postmortemDetail.hidden = false;
+      refs.postmortemDetail.textContent = 'Move ' + selected.ply + ': you played ' +
+        coordName(selected.chosenMove) + ' (' + Practice.formatWinRate(selected.chosenWinRate) +
+        ' estimate). Engine prefers ' + coordName(selected.bestMove) + ' (' +
+        Practice.formatWinRate(selected.bestWinRate) + ' estimate). B is the engine choice. P is your move.';
+    } else {
+      refs.postmortemDetail.hidden = true;
+    }
+
+    var hasMistakes = !!(pm.active && pm.mistakes.length);
+    refs.postmortemNav.hidden = !pm.active;
+    refs.postmortemPrevBtn.hidden = !hasMistakes;
+    refs.postmortemNextBtn.hidden = !hasMistakes;
+    refs.postmortemRetryBtn.hidden = !hasMistakes;
+    refs.postmortemExitBtn.hidden = !pm.active;
+    refs.postmortemPrevBtn.disabled = !hasMistakes || pm.selected <= 0;
+    refs.postmortemNextBtn.disabled = !hasMistakes || pm.selected >= pm.mistakes.length - 1;
+    refs.postmortemRetryBtn.disabled = !hasMistakes || !selected;
+  }
+
+  function selectPostmortem(index) {
+    var pm = state.postmortem;
+    if (!pm.active || index < 0 || index >= pm.mistakes.length) return;
+    pm.selected = index;
+    state.snap = pm.mistakes[index].snapshot || pm.originalSnap;
+    setStatusSub('Reviewing move ' + pm.mistakes[index].ply + '.');
+    render();
+  }
+
+  function stepPostmortem(delta) {
+    var pm = state.postmortem;
+    if (!pm.active) return;
+    selectPostmortem(pm.selected + delta);
+  }
+
+  function exitPostmortem() {
+    var pm = state.postmortem;
+    if (!pm.active || pm.running) return;
+    var original = pm.originalSnap;
+    pm.active = false;
+    pm.selected = -1;
+    pm.mistakes = [];
+    pm.results = [];
+    pm.originalSnap = null;
+    pm.gameMoves = [];
+    pm.error = '';
+    state.snap = original || state.snap;
+    state.dismissed = false;
+    setStatusSub('Returned to the final result.');
+    announce('Post-game review closed.');
+    render();
+    focusResultAction();
+  }
+
+  async function cancelPostmortem() {
+    var pm = state.postmortem;
+    if (!pm.running) return;
+    var g = ++state.gen;
+    var finalMoves = state.moves.slice();
+    var finalSnap = pm.originalSnap;
+    pm.token++;
+    pm.running = false;
+    pm.error = '';
+    state.dismissed = true;
+    state.busy = true;
+    setStatusSub('Cancelling game analysis…');
+    render();
+    try {
+      await rebuild(g, finalMoves, true);
+    } catch (err) {
+      if (g !== state.gen) return;
+      state.busy = false;
+      reportFailure(err);
+      render();
+      return;
+    }
+    if (g !== state.gen) return;
+    state.snap = finalSnap || state.snap;
+    state.busy = false;
+    pm.active = false;
+    pm.results = [];
+    pm.mistakes = [];
+    pm.selected = -1;
+    pm.originalSnap = null;
+    pm.gameMoves = [];
+    pm.progress = 0;
+    pm.total = 0;
+    pm.currentMove = 0;
+    state.dismissed = false;
+    setStatusSub('Game analysis cancelled.');
+    announce('Game analysis cancelled.');
+    render();
+  }
+
+  async function startPostmortem() {
+    var pm = state.postmortem;
+    if (pm.running) return;
+    if (!state.engineReady || !state.snap || !state.snap.over || state.scenario) {
+      setStatusSub('Finish a normal game before starting post-game analysis.');
+      announce('Finish a normal game before starting post-game analysis.');
+      render();
+      return;
+    }
+    if (engine.mode !== 'worker') {
+      setStatusSub('Post-game analysis requires worker mode.');
+      announce('Post-game analysis requires worker mode.');
+      render();
+      return;
+    }
+    if (mainSearchPending()) {
+      refuseDuringMainSearch('analyze the game');
+      return;
+    }
+
+    var token = ++pm.token;
+    var g = state.gen;
+    pm.running = true;
+    pm.active = false;
+    pm.error = '';
+    pm.gameMoves = state.moves.slice();
+    pm.humanColor = state.humanColor;
+    pm.originalSnap = state.snap;
+    pm.results = [];
+    pm.mistakes = [];
+    pm.selected = -1;
+    pm.progress = 0;
+    pm.total = Practice.countHumanMoves(pm.gameMoves, state.initialTurn, pm.humanColor);
+    pm.currentMove = 0;
+    clearPractice();
+    state.dismissed = true;
+    state.hover = -1;
+    setStatusSub('Analyzing the finished game. This can take a while.');
+    announce('Analyzing the finished game.');
+    render();
+    await nextPaint();
+
+    try {
+      await engine.call('reset', [randomSeed()], 20000);
+      if (token !== pm.token || g !== state.gen) return;
+      for (var i = 0; i < pm.gameMoves.length; i++) {
+        if (token !== pm.token || g !== state.gen) return;
+        var mv = pm.gameMoves[i];
+        var isHuman = Practice.turnAt(i, state.initialTurn) === pm.humanColor;
+        pm.currentMove = i + 1;
+        if (isHuman) {
+          var preSnap = await engine.call('state', [], 20000);
+          if (token !== pm.token || g !== state.gen) return;
+          renderPostmortem();
+          setStatusSub('Analyzing move ' + (pm.progress + 1) + ' of ' + pm.total + '…');
+          var analysis = await engine.call('analyze',
+            [POSTMORTEM_SIMULATIONS, randomSeed()], 120000);
+          if (token !== pm.token || g !== state.gen) return;
+          if (analysis && analysis.status === 1 && analysis.report &&
+              Practice.reportMatchesSnapshot(analysis.report, preSnap)) {
+            var mistake = Practice.postmortemMistake(analysis.report, mv, i + 1, preSnap, {
+              minVisits: Math.max(8, Math.floor((Number(analysis.report.simulations) || 0) / 200))
+            });
+            if (mistake) pm.results.push(mistake);
+          }
+          pm.progress++;
+          renderPostmortem();
+        }
+        var played = await engine.call('play', [mv], 20000);
+        if (token !== pm.token || g !== state.gen) return;
+        if (!played || played.result !== 1) {
+          throw new Error('The engine rejected ' + coordName(mv) + ' during game analysis.');
+        }
+      }
+    } catch (err) {
+      if (token !== pm.token || g !== state.gen) return;
+      pm.running = false;
+      pm.error = 'Game analysis stopped: ' + (err && err.message ? err.message : String(err));
+      setStatusSub(pm.error);
+      announce('Game analysis stopped.');
+      render();
+      try {
+        await rebuild(g, pm.gameMoves.slice(), true);
+        if (g === state.gen && pm.originalSnap) state.snap = pm.originalSnap;
+      } catch (rebuildErr) { /* report the original analysis error */ }
+      if (g === state.gen) render();
+      return;
+    }
+    if (token !== pm.token || g !== state.gen) return;
+
+    pm.running = false;
+    pm.active = true;
+    pm.mistakes = Practice.rankMistakes(pm.results, POSTMORTEM_MIN_DROP, 8);
+    pm.selected = pm.mistakes.length ? 0 : -1;
+    state.snap = pm.mistakes.length ? pm.mistakes[0].snapshot : pm.originalSnap;
+    state.dismissed = true;
+    sfx.coach();
+    if (pm.mistakes.length) {
+      setStatusSub('Post-game analysis complete. Inspect the ranked moves below.');
+      if (Number(pm.mistakes[0].drop) >= POSTMORTEM_THRESHOLD) {
+        announce('Post-game analysis complete. ' + pm.mistakes.length +
+          (pm.mistakes.length === 1 ? ' mistake found.' : ' mistakes found.'));
+      } else {
+        announce('Post-game analysis complete. The largest estimated drop was ' +
+          (Number(pm.mistakes[0].drop) / 100).toFixed(1) + ' points.');
+      }
+    } else {
+      setStatusSub('Post-game analysis complete. No move had enough search data to compare.');
+      announce('Post-game analysis complete. No move had enough search data to compare.');
+    }
+    render();
+  }
+
+  async function retryPostmortemPosition() {
+    var pm = state.postmortem;
+    var entry = currentPostmortemMistake();
+    if (!pm.active || !entry || pm.running) return;
+    var moves = pm.gameMoves.slice(0, Math.max(0, entry.ply - 1));
+    var expectedKey = Practice.positionKey(entry.snapshot);
+    var g = ++state.gen;
+    pm.token++;
+    pm.running = false;
+    pm.active = false;
+    pm.results = [];
+    pm.mistakes = [];
+    pm.selected = -1;
+    pm.originalSnap = null;
+    pm.gameMoves = [];
+    pm.error = '';
+    clearPractice();
+    state.moves = moves;
+    state.scenarioResult = '';
+    state.dismissed = false;
+    state.hover = -1;
+    state.busy = true;
+    setStatusSub('Restoring the position before move ' + entry.ply + '…');
+    render();
+    try {
+      await rebuild(g, moves, false);
+      if (g !== state.gen) return;
+      if (Practice.positionKey(state.snap) !== expectedKey) {
+        throw new Error('The restored review position did not match the saved position.');
+      }
+    } catch (err) {
+      if (g !== state.gen) return;
+      state.busy = false;
+      reportFailure(err);
+      render();
+      return;
+    }
+    if (g !== state.gen) return;
+    state.busy = false;
+    setStatusSub('Ready to retry move ' + entry.ply + '. Play a different move.');
+    announce('Ready to retry move ' + entry.ply + '. Play a different move.');
+    render();
+    maybeAI(g);
+  }
+
   function coachDefaultStatus() {
     return 'Coach on. Play a move. Reviews need a ' + (COACH_THRESHOLD / 100) +
       '-point drop and enough visits.';
@@ -3015,6 +3519,7 @@ __PRACTICE_JS__
     var snap = state.snap;
     var practice = state.practice;
     if (!state.engineReady || !snap || snap.over || state.scenarioResult || state.thinking || state.busy) return;
+    if (state.postmortem.running || state.postmortem.active) return;
     if (snap.turn !== state.humanColor || practice.hintPending) return;
 
     if (analysisPurpose === 'hint' && practice.hintVisible) {
@@ -3217,8 +3722,10 @@ __PRACTICE_JS__
     state.initialTurn = 1;
     state.scenarioStart = null;
     state.scenarioResult = '';
+    var postmortemRunning = state.postmortem.running;
+    invalidatePostmortem();
     var g = ++state.gen;
-    var cancelSearch = state.thinking || state.searchStuck || state.practice.hintPending;
+    var cancelSearch = state.thinking || state.searchStuck || state.practice.hintPending || postmortemRunning;
     clearPractice();
     state.practice.coachStatus = state.practice.coachEnabled ? coachDefaultStatus() : '';
     state.searchStuck = false;
@@ -3252,6 +3759,7 @@ __PRACTICE_JS__
   async function playHuman(mv) {
     var s = state.snap;
     if (!state.engineReady || !s || s.over || state.scenarioResult) return;
+    if (state.postmortem.running || state.postmortem.active) return;
     if (state.thinking || state.busy || state.practice.hintPending) return;
     if (s.turn !== state.humanColor) return;
 
@@ -3452,6 +3960,7 @@ __PRACTICE_JS__
 
   async function undo() {
     if (!state.engineReady || state.busy) return;
+    if (state.postmortem.running || state.postmortem.active) return;
     if (mainSearchPending()) {
       refuseDuringMainSearch('take back a move');
       return;
@@ -3494,6 +4003,7 @@ __PRACTICE_JS__
   function doPass() {
     var s = state.snap;
     if (!state.engineReady || !s || s.over) return;
+    if (state.postmortem.running || state.postmortem.active) return;
     if (state.thinking || state.busy || state.practice.hintPending || state.scenarioResult ||
         s.turn !== state.humanColor) return;
     playHuman(PASS);
@@ -3626,6 +4136,13 @@ __PRACTICE_JS__
     refs.coachDetailsBtn.addEventListener('click', toggleCoachDetails);
     refs.coachUndoBtn.addEventListener('click', undoCoachReview);
     refs.coachDismissBtn.addEventListener('click', dismissCoachReview);
+    refs.gameReviewBtn.addEventListener('click', startPostmortem);
+    refs.analyzeResultBtn.addEventListener('click', startPostmortem);
+    refs.postmortemCancelBtn.addEventListener('click', cancelPostmortem);
+    refs.postmortemPrevBtn.addEventListener('click', function () { stepPostmortem(-1); });
+    refs.postmortemNextBtn.addEventListener('click', function () { stepPostmortem(1); });
+    refs.postmortemRetryBtn.addEventListener('click', retryPostmortemPosition);
+    refs.postmortemExitBtn.addEventListener('click', exitPostmortem);
     refs.soundBtn.addEventListener('click', function () { toggleSound(); });
     refs.helpBtn.addEventListener('click', function () { openHelp(); });
     refs.helpClose.addEventListener('click', function () { closeHelp(); });

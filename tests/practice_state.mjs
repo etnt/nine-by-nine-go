@@ -88,6 +88,21 @@ assert.equal(Practice.reviewMove(reviewReport, 40, { threshold: 1500, minVisits:
 assert.equal(Practice.reviewMove(reviewReport, 81, { threshold: 1500, minVisits: 20 }), null);
 assert.equal(Practice.reviewMove({ ...reviewReport, bestMove: 2 }, 40, { threshold: 0, minVisits: 20 }), null);
 
+const mistake = Practice.postmortemMistake(reviewReport, 40, 3, snapshot, { minVisits: 20 });
+assert(mistake, 'a post-mortem entry must use the same search data as a review');
+assert.equal(mistake.ply, 3);
+assert.equal(mistake.snapshot, snapshot);
+assert.equal(mistake.bestMove, 81);
+assert.equal(mistake.drop, 1500);
+assert.equal(Practice.postmortemMistake(reviewReport, 40, 3, snapshot, { minVisits: 101 }), null);
+const rankedMistakes = Practice.rankMistakes([
+  { ply: 4, drop: 2000 },
+  { ply: 2, drop: 4000 },
+  { ply: 1, drop: 900 },
+  { ply: 6, drop: 4000 }
+], 1000, 8);
+assert.deepEqual(rankedMistakes.map((item) => item.ply), [2, 6, 4]);
+
 const preReplyReport = {
   positionHash: 'pre', moveNumber: 0, turn: 1, rootWinRate: 6000,
   bestMove: 40, simulations: 1800,

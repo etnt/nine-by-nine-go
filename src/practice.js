@@ -155,6 +155,38 @@
     };
   }
 
+  function postmortemMistake(report, chosenMove, ply, preSnapshot, options) {
+    options = options || {};
+    var review = reviewMove(report, chosenMove, {
+      minVisits: Number(options.minVisits) || 0,
+      threshold: 0
+    });
+    if (!review) return null;
+    return {
+      ply: Number(ply) || 0,
+      snapshot: preSnapshot || null,
+      chosenMove: review.chosenMove,
+      chosenWinRate: review.chosenWinRate,
+      chosenVisits: review.chosenVisits,
+      bestMove: review.bestMove,
+      bestWinRate: review.bestWinRate,
+      bestVisits: review.bestVisits,
+      drop: review.drop
+    };
+  }
+
+  function rankMistakes(results, threshold, limit) {
+    var minimum = Number(threshold) || 0;
+    var count = typeof limit === 'number' ? limit : 8;
+    return (results || []).filter(function (item) {
+      return item && Number(item.drop) >= minimum;
+    }).sort(function (a, b) {
+      var drop = Number(b.drop) - Number(a.drop);
+      if (drop) return drop;
+      return Number(a.ply) - Number(b.ply);
+    }).slice(0, count);
+  }
+
   function territoryPoint(report, index) {
     if (!report || index < 0 || index >= 81) return null;
     var samples = Number(report.samples);
@@ -296,6 +328,8 @@
     reviewMove: reviewMove,
     reviewMoveWithReply: reviewMoveWithReply,
     reviewFinishedMove: reviewFinishedMove,
+    postmortemMistake: postmortemMistake,
+    rankMistakes: rankMistakes,
     territoryPoint: territoryPoint,
     territorySummary: territorySummary,
     turnAt: turnAt,
